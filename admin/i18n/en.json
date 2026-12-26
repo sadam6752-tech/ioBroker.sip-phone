@@ -146,5 +146,9 @@
     "Send the recording too": "Send the recording too",
     "Keep messages (older ones are deleted)": "Keep messages (older ones are deleted)",
     "Listen to the messages by phone (key 3)": "Listen to the messages by phone (key 3)",
-    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered."
+    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.",
+    "SIP domain (online provider)": "SIP domain (online provider)",
+    "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box",
+    "Authentication name": "Authentication name",
+    "Only if the provider names one; empty = user name": "Only if the provider names one; empty = user name"
 }

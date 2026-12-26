@@ -39,6 +39,8 @@ export class RtpSession extends EventEmitter {
     remote = { address: '', port: 0 };
     codec: Codec = { name: 'PCMA', pt: 8 };
     eventPt: number | null = null;
+    /** The payload type of telephone-event in our own SDP: the remote sends its events with it (RFC 3264) */
+    localEventPt: number | null = null;
     private readonly ssrc = crypto.randomBytes(4).readUInt32BE(0);
     private seq = crypto.randomBytes(2).readUInt16BE(0);
     private ts = crypto.randomBytes(4).readUInt32BE(0);
@@ -238,7 +240,7 @@ export class RtpSession extends EventEmitter {
             off += 4 + buf.readUInt16BE(off + 2) * 4; // header extension
         }
         const payload = buf.subarray(off);
-        if (pt === this.eventPt && payload.length >= 4) {
+        if ((pt === this.localEventPt || pt === this.eventPt) && pt !== 0 && pt !== 8 && payload.length >= 4) {
             const ts = buf.readUInt32BE(4);
             if (payload[1] & 0x80 && ts !== this.lastEventTs) {
                 // the end packet comes three times: report the event once

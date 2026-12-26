@@ -187,7 +187,9 @@
     "native": {
         "registrar": "192.168.178.1",
         "registrarPort": 5060,
+        "domain": "",
         "username": "",
+        "authUsername": "",
         "password": "",
         "displayName": "ioBroker",
         "localAddress": "",

@@ -188,4 +188,16 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
         reg.byeCall(c);
         await waitFor(() => phone.current === null);
     });
+
+    it('a second INVITE of the same call (forked to another registration) gets 482, the call goes on', async () => {
+        phone.config.incomingRules[0].greeting = 'wait';
+        const c = reg.callPhone();
+        await waitFor(() => c.statuses.includes('200 INVITE'));
+        reg.forkCall(c);
+        await waitFor(() => c.statuses.includes('482 INVITE'));
+        assert.equal(talks.length, 1);
+        assert.ok(phone.current, 'the call goes on');
+        reg.byeCall(c);
+        await waitFor(() => phone.current === null);
+    });
 });

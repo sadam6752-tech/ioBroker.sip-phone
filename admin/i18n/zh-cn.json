@@ -146,5 +146,9 @@
     "Send the recording too": "同时发送录音",
     "Keep messages (older ones are deleted)": "保留留言数（较旧的将被删除）",
     "Listen to the messages by phone (key 3)": "通过电话收听留言（按键 3）",
-    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "从操作为“与代理对话”的号码拨打：输入 PIN 后按 3 播放新留言。未设置代理 PIN（来电选项卡）时不提供此功能。"
+    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "从操作为“与代理对话”的号码拨打：输入 PIN 后按 3 播放新留言。未设置代理 PIN（来电选项卡）时不提供此功能。",
+    "SIP domain (online provider)": "SIP 域（在线服务商）",
+    "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "仅用于在线服务商，例如 tel.t-online.de 或 sip.linphone.org；留空 = FRITZ!Box",
+    "Authentication name": "认证名称",
+    "Only if the provider names one; empty = user name": "仅当服务商提供时填写；留空 = 用户名"
 }

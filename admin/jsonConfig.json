@@ -48,6 +48,27 @@
                     "lg": 4,
                     "xl": 4
                 },
+                "domain": {
+                    "type": "text",
+                    "label": "SIP domain (online provider)",
+                    "help": "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "authUsername": {
+                    "type": "text",
+                    "label": "Authentication name",
+                    "help": "Only if the provider names one; empty = user name",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
                 "displayName": {
                     "type": "text",
                     "label": "Display name",

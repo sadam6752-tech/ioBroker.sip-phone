@@ -128,3 +128,44 @@ describe('SDP', () => {
         assert.equal(media.direction, 'sendrecv');
     });
 });
+
+describe('RTP events', () => {
+    it('takes events on the payload type of our SDP as well as on the one of the offer', async () => {
+        const dgram = require('node:dgram');
+        const { RtpSession } = require('../../build/lib/rtp');
+        const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
+        const rtp = new RtpSession({
+            localIp: '127.0.0.1',
+            portMin: 41300,
+            portMax: 41319,
+            timers: { setTimeout, clearTimeout, setInterval, clearInterval },
+            log,
+        });
+        await rtp.open();
+        const peer = dgram.createSocket('udp4');
+        await new Promise(r => peer.bind(0, '127.0.0.1', r));
+        rtp.localEventPt = 101;
+        rtp.start('127.0.0.1', peer.address().port, { name: 'PCMA', pt: 8, rate: 8000 }, 110);
+        const digits = [];
+        rtp.on('dtmf', d => digits.push(d));
+        // the end packet of an event: digit, end bit, duration; once on our type 101, once on the offered 110
+        const packet = (pt, ts, digit) => {
+            const b = Buffer.alloc(16);
+            b[0] = 0x80;
+            b[1] = pt;
+            b.writeUInt16BE(1, 2);
+            b.writeUInt32BE(ts, 4);
+            b.writeUInt32BE(0x1234, 8);
+            b[12] = digit;
+            b[13] = 0x80 | 10;
+            b.writeUInt16BE(800, 14);
+            return b;
+        };
+        peer.send(packet(101, 1000, 5), rtp.port, '127.0.0.1');
+        peer.send(packet(110, 2000, 3), rtp.port, '127.0.0.1');
+        await new Promise(r => setTimeout(r, 200));
+        assert.deepEqual(digits, ['5', '3']);
+        rtp.close();
+        peer.close();
+    });
+});

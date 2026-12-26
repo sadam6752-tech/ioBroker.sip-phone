@@ -146,5 +146,9 @@
     "Send the recording too": "Opname ook meesturen",
     "Keep messages (older ones are deleted)": "Berichten bewaren (oudere worden verwijderd)",
     "Listen to the messages by phone (key 3)": "Berichten per telefoon beluisteren (toets 3)",
-    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Bel vanaf een nummer met de actie om met de agent te praten: na de pincode speelt toets 3 de nieuwe berichten af. Zonder agent-pincode (tabblad Inkomende oproepen) wordt dit niet aangeboden."
+    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Bel vanaf een nummer met de actie om met de agent te praten: na de pincode speelt toets 3 de nieuwe berichten af. Zonder agent-pincode (tabblad Inkomende oproepen) wordt dit niet aangeboden.",
+    "SIP domain (online provider)": "SIP-domein (online provider)",
+    "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "Alleen voor een online provider, bijv. tel.t-online.de of sip.linphone.org; leeg = FRITZ!Box",
+    "Authentication name": "Authenticatienaam",
+    "Only if the provider names one; empty = user name": "Alleen als de provider er een noemt; leeg = gebruikersnaam"
 }

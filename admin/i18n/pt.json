@@ -146,5 +146,9 @@
     "Send the recording too": "Enviar também a gravação",
     "Keep messages (older ones are deleted)": "Manter mensagens (as mais antigas são apagadas)",
     "Listen to the messages by phone (key 3)": "Ouvir as mensagens por telefone (tecla 3)",
-    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Ligue de um número com a ação de falar com o agente: após o PIN, a tecla 3 reproduz as novas mensagens. Sem PIN do agente (separador Chamadas recebidas) não é oferecido."
+    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Ligue de um número com a ação de falar com o agente: após o PIN, a tecla 3 reproduz as novas mensagens. Sem PIN do agente (separador Chamadas recebidas) não é oferecido.",
+    "SIP domain (online provider)": "Domínio SIP (provedor online)",
+    "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "Apenas para um provedor online, p. ex. tel.t-online.de ou sip.linphone.org; vazio = FRITZ!Box",
+    "Authentication name": "Nome de autenticação",
+    "Only if the provider names one; empty = user name": "Apenas se o provedor indicar um; vazio = nome de usuário"
 }

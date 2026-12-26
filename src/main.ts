@@ -132,7 +132,9 @@ class SipPhone extends utils.Adapter {
             await this.setState('info.connection', false, true);
             await this.setState('call.state', 'idle', true);
             const c = this.config;
-            if (!c.registrar || !c.username || !c.password) {
+            const domain = String(c.domain || '').trim();
+            // an online provider may know the line without a password (Telekom) and find its servers by DNS SRV
+            if (!(c.registrar || domain) || !c.username || (!c.password && !domain)) {
                 await this.setState('info.status', 'not configured', true);
                 this.log.warn('Registrar, user name and password of the IP phone are needed (adapter settings)');
                 return;
@@ -152,10 +154,12 @@ class SipPhone extends utils.Adapter {
             };
             const phone = new Phone({
                 config: {
-                    registrar: String(c.registrar).trim(),
+                    registrar: String(c.registrar || '').trim(),
                     registrarPort: int(c.registrarPort, 1, 65535, 5060),
+                    domain,
                     username: String(c.username).trim(),
-                    password: String(c.password),
+                    authUsername: String(c.authUsername || '').trim(),
+                    password: String(c.password || ''),
                     displayName: String(c.displayName || '').trim(),
                     localAddress: String(c.localAddress || '').trim(),
                     sipPort: int(c.sipPort, 0, 65535, 5062),
@@ -1462,7 +1466,7 @@ class SipPhone extends utils.Adapter {
         this.startError = '';
         void this.background(this.registerPort(phone.ua.localPort));
         this.log.info(
-            `SIP phone ${this.config.username} on ${phone.ua.localIp}:${phone.ua.localPort}, registrar ${this.config.registrar}`,
+            `SIP phone ${this.config.username} on ${phone.ua.localIp}:${phone.ua.localPort}, registrar ${this.config.registrar || this.config.domain}`,
         );
     }
 

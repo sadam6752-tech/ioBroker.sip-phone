@@ -45,6 +45,7 @@ authentication) and:
 | -------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Connection     | Registrar                                                             | Address of the FRITZ!Box (an IP address is safer than `fritz.box`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 |                | User name, Password                                                   | The IP phone of the FRITZ!Box; the password is stored encrypted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|                | SIP domain, Authentication name                                       | Only for an online SIP provider instead of the FRITZ!Box (see [below](#online-sip-providers)): the domain of the account, and the name for the authentication when the provider gives one; empty = user name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 |                | Own SIP port                                                          | UDP port of the adapter, default 5062 (5060 is often taken)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 |                | RTP ports                                                             | UDP ports for the voice, one even port per call (default 40000–40019)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 |                | Behind a router (NAT)                                                 | Automatic: the adapter registers with the address the FRITZ!Box sees. Needed when another router sits between ioBroker and the FRITZ!Box; no port forwarding is needed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -228,12 +229,12 @@ of the answering machine: the first matching rule wins). After the PIN the greet
 key **3** plays them at any time during the conversation, oldest first, with caller, date and time; key **9** skips the
 rest of the greeting and leads straight to the agent (speaking after the greeting works without a key, too).
 
-| Key | During or after a message | At the end |
-| --- | --- | --- |
-| `1` | repeat | play the old messages |
-| `2` | next message | |
-| `5` | delete | |
-| `9` | back to the agent | back to the agent |
+| Key | During or after a message | At the end            |
+| --- | ------------------------- | --------------------- |
+| `1` | repeat                    | play the old messages |
+| `2` | next message              |                       |
+| `5` | delete                    |                       |
+| `9` | back to the agent         | back to the agent     |
 
 A message played to its end or skipped with `2` counts as heard; after hanging up in the middle it stays new. Without a
 key at the end the phone says goodbye. The messages are never played without the agent PIN, also when the rule itself
@@ -278,12 +279,36 @@ router (e.g. a UniFi gateway in front of the FRITZ!Box) it works without port fo
 address the FRITZ!Box sees, keeps that mapping open every 15 seconds and sends voice first. SIP from any address
 other than the registrar is ignored.
 
+## Online SIP providers
+
+Instead of the FRITZ!Box the adapter can register directly at an online SIP provider: enter the **SIP domain** of the
+account. The registrar may then stay empty: the servers are found through DNS SRV (`_sip._udp.<domain>`), and SIP from
+each of them is accepted, as well as from the servers of the SIP domain when a registrar (proxy) is entered. The
+route set of the provider (Record-Route) is kept for ACK, BYE and INFO. The shortest registration time the provider asks for (423 Interval Too Brief) is used.
+At the start and the stop only this phone signs off; the other devices of the account stay registered.
+
+| Provider                    | Registrar       | SIP domain         | User name               | Password                            |
+| --------------------------- | --------------- | ------------------ | ----------------------- | ----------------------------------- |
+| Deutsche Telekom (own line) | empty           | `tel.t-online.de`  | the number, `+49…`      | empty: the line itself is the login |
+| Linphone (free, SIP only)   | empty           | `sip.linphone.org` | the name of the account | the password of the account         |
+| dus.net                     | `proxy.dus.net` | `dus.net`          | the account, `000…`     | the password of the account         |
+
+Only UDP is supported (no TLS/SRTP). With the Telekom the adapter registers in addition to the FRITZ!Box, and incoming
+calls may be offered to both. Let the rule for unknown numbers stay at "leave to the other phones", so that the FRITZ!Box keeps
+ringing. The Telekom may offer one call to the same account more than once (one INVITE per registration, e.g. after
+a restart while an older registration is still valid): the adapter takes the first one and refuses the others with 482,
+so that the call is not ended as "accepted elsewhere". Keys are taken on the payload type of either side's SDP.
+
 ## Changelog
 
 <!--
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net
 
 ### 0.1.9 (2026-12-24)
 

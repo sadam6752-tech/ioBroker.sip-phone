@@ -146,5 +146,9 @@
     "Send the recording too": "Отправлять и запись",
     "Keep messages (older ones are deleted)": "Хранить сообщения (старые удаляются)",
     "Listen to the messages by phone (key 3)": "Прослушивать сообщения по телефону (клавиша 3)",
-    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Позвоните с номера, у которого действие — разговор с агентом: после PIN клавиша 3 проигрывает новые сообщения. Без PIN агента (вкладка «Входящие звонки») не предлагается."
+    "Call from a number with the action \"Talk with the agent\": after the PIN, key 3 plays the new messages. Without an agent PIN (tab Incoming calls) it is not offered.": "Позвоните с номера, у которого действие — разговор с агентом: после PIN клавиша 3 проигрывает новые сообщения. Без PIN агента (вкладка «Входящие звонки») не предлагается.",
+    "SIP domain (online provider)": "SIP-домен (онлайн-провайдер)",
+    "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "Только для онлайн-провайдера, напр. tel.t-online.de или sip.linphone.org; пусто = FRITZ!Box",
+    "Authentication name": "Имя для аутентификации",
+    "Only if the provider names one; empty = user name": "Только если провайдер его указывает; пусто = имя пользователя"
 }

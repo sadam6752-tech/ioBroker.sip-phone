@@ -268,6 +268,27 @@ async function startRegistrar(opts) {
                 ack: o.ack !== false,
             };
             outgoing.set(call.callId, call);
+            call.send = branch => {
+                const offer = `v=0\r\no=fb 1 1 IN IP4 127.0.0.1\r\ns=-\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio ${rtp.address().port} RTP/AVP 8 0 101\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:101 telephone-event/8000\r\n`;
+                send(
+                    sip.build({
+                        method: 'INVITE',
+                        uri: call.uri,
+                        headers: [
+                            ['Via', `SIP/2.0/UDP 127.0.0.1:${port};branch=${branch}`],
+                            ['Max-Forwards', '70'],
+                            ['From', call.from],
+                            ['To', '<sip:iobroker@fritz.box>'],
+                            ['Call-ID', call.callId],
+                            ['CSeq', '1 INVITE'],
+                            ['Contact', `<sip:fb@127.0.0.1:${port}>`],
+                            ['Content-Type', 'application/sdp'],
+                        ],
+                        body: offer,
+                    }),
+                    phone,
+                );
+            };
             const offer = `v=0\r\no=fb 1 1 IN IP4 127.0.0.1\r\ns=-\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio ${rtp.address().port} RTP/AVP 8 0 101\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:101 telephone-event/8000\r\n`;
             send(
                 sip.build({
@@ -289,6 +310,8 @@ async function startRegistrar(opts) {
             );
             return call;
         },
+        /** The same call once more on another branch, as a provider forks it to a second registration */
+        forkCall: call => call.send(sip.newBranch()),
         /** The caller gives up while it rings */
         cancelCall: call =>
             send(
