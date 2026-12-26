@@ -156,6 +156,8 @@ class SipPhone extends utils.Adapter {
                 config: {
                     registrar: String(c.registrar || '').trim(),
                     registrarPort: int(c.registrarPort, 1, 65535, 5060),
+                    transport: c.transport === 'tls' ? 'tls' : 'udp',
+                    srtp: c.srtp === 'on' ? 'on' : 'off',
                     domain,
                     username: String(c.username).trim(),
                     authUsername: String(c.authUsername || '').trim(),
@@ -194,6 +196,11 @@ class SipPhone extends utils.Adapter {
                 stt: this.transcriber(),
             });
             this.phone = phone;
+            if (c.srtp === 'on' && c.transport !== 'tls') {
+                this.log.warn(
+                    'The audio is encrypted (SRTP), but SIP is not: its keys travel readable over UDP. Choose the transport TLS.',
+                );
+            }
             const pin = pinOf(c.agentPin);
             const open = rulesOf(c.incomingRules).filter(r => r.action === 'agent' && (pin === '' || r.pin === false));
             if (open.length) {
@@ -1466,7 +1473,7 @@ class SipPhone extends utils.Adapter {
         this.startError = '';
         void this.background(this.registerPort(phone.ua.localPort));
         this.log.info(
-            `SIP phone ${this.config.username} on ${phone.ua.localIp}:${phone.ua.localPort}, registrar ${this.config.registrar || this.config.domain}`,
+            `SIP phone ${this.config.username} on ${phone.ua.localIp}${phone.ua.reliable ? ' (TLS)' : `:${phone.ua.localPort}`}, registrar ${this.config.registrar || this.config.domain}`,
         );
     }
 

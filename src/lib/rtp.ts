@@ -12,6 +12,7 @@ import * as crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as g711 from './audio/g711';
 import type { Codec } from './sip/sdp';
+import type { SrtpContext } from './srtp';
 import type { Logger, Timers } from './types';
 
 export const FRAME = 160; // samples per 20 ms at 8 kHz
@@ -55,6 +56,11 @@ export class RtpSession extends EventEmitter {
     private lastEventTs = -1;
     private eventTs = 0;
     private closed = false;
+    /** SRTP: our key for sending, theirs for receiving; null = plain RTP */
+    srtpTx: SrtpContext | null = null;
+    srtpRx: SrtpContext | null = null;
+    /** Packets dropped because their SRTP tag did not match */
+    badSrtp = 0;
 
     constructor(private readonly opts: RtpOptions) {
         super();
@@ -187,7 +193,9 @@ export class RtpSession extends EventEmitter {
         head.writeUInt32BE(this.ssrc, 8);
         this.seq = (this.seq + 1) & 0xffff;
         this.sent++;
-        this.socket.send(Buffer.concat([head, payload]), this.remote.port, this.remote.address, () => undefined);
+        const packet = Buffer.concat([head, payload]);
+        const out = this.srtpTx ? this.srtpTx.protect(packet) : packet;
+        this.socket.send(out, this.remote.port, this.remote.address, () => undefined);
     }
 
     /**
@@ -224,9 +232,20 @@ export class RtpSession extends EventEmitter {
         return true;
     }
 
-    private onPacket(buf: Buffer, rinfo: dgram.RemoteInfo): void {
-        if (buf.length < 12 || buf[0] >> 6 !== 2 || rinfo.address !== this.remote.address) {
+    private onPacket(packet: Buffer, rinfo: dgram.RemoteInfo): void {
+        if (packet.length < 12 || packet[0] >> 6 !== 2 || rinfo.address !== this.remote.address) {
             return;
+        }
+        let buf = packet;
+        if (this.srtpRx) {
+            const plain = this.srtpRx.unprotect(packet);
+            if (!plain) {
+                if (this.badSrtp++ === 0) {
+                    this.opts.log.debug('SRTP: a packet with a wrong tag was dropped');
+                }
+                return;
+            }
+            buf = plain;
         }
         if (rinfo.port !== this.remote.port) {
             this.opts.log.debug(`RTP follows the remote to port ${rinfo.port}`);

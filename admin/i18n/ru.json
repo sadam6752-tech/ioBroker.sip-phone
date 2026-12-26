@@ -150,5 +150,13 @@
     "SIP domain (online provider)": "SIP-домен (онлайн-провайдер)",
     "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "Только для онлайн-провайдера, напр. tel.t-online.de или sip.linphone.org; пусто = FRITZ!Box",
     "Authentication name": "Имя для аутентификации",
-    "Only if the provider names one; empty = user name": "Только если провайдер его указывает; пусто = имя пользователя"
+    "Only if the provider names one; empty = user name": "Только если провайдер его указывает; пусто = имя пользователя",
+    "Transport": "Транспорт",
+    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net); the audio is not encrypted yet": "TLS шифрует SIP и вход (порт 5061, напр. secure.dus.net); звук пока не шифруется",
+    "UDP (FRITZ!Box, most providers)": "UDP (FRITZ!Box, большинство провайдеров)",
+    "TLS (encrypted)": "TLS (зашифровано)",
+    "Encrypt the audio (SRTP)": "Шифровать звук (SRTP)",
+    "On: calls without encrypted audio are refused; only with the transport TLS, its keys travel in SIP": "Вкл.: звонки без зашифрованного звука отклоняются; только с транспортом TLS, ключи передаются в SIP",
+    "Off (encrypted only when the caller offers it)": "Выкл. (шифруется, только если звонящий предлагает)",
+    "On": "Вкл."
 }

@@ -27,6 +27,46 @@
                     "lg": 2,
                     "xl": 2
                 },
+                "transport": {
+                    "type": "select",
+                    "label": "Transport",
+                    "help": "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net); the audio is not encrypted yet",
+                    "options": [
+                        {
+                            "value": "udp",
+                            "label": "UDP (FRITZ!Box, most providers)"
+                        },
+                        {
+                            "value": "tls",
+                            "label": "TLS (encrypted)"
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "srtp": {
+                    "type": "select",
+                    "label": "Encrypt the audio (SRTP)",
+                    "help": "On: calls without encrypted audio are refused; only with the transport TLS, its keys travel in SIP",
+                    "options": [
+                        {
+                            "value": "off",
+                            "label": "Off (encrypted only when the caller offers it)"
+                        },
+                        {
+                            "value": "on",
+                            "label": "On"
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
                 "username": {
                     "type": "text",
                     "label": "User name",

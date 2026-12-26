@@ -8,10 +8,16 @@
  * SIP from any other address than the registrar is dropped without an answer. An account of an online provider has
  * its own SIP domain: the servers come from DNS SRV, SIP from each of them is accepted, and only the own binding is
  * removed (other devices of the account stay registered).
+ *
+ * With the transport TLS the phone keeps one encrypted connection to the server (SIP over TLS, RFC 3261 26.2):
+ * requests, responses and the calls of the server travel over it, there are no retransmissions (reliable transport),
+ * a lost connection is opened again and the phone registers anew.
  */
 
 import * as dgram from 'node:dgram';
+import * as net from 'node:net';
 import { isIPv4 } from 'node:net';
+import * as tls from 'node:tls';
 import { promises as dns } from 'node:dns';
 import { EventEmitter } from 'node:events';
 // only for the bounded wait while the adapter stops, when its own timers are no longer available
@@ -33,8 +39,10 @@ export interface UaOptions {
     domain?: string;
     /** Name for the authentication when it differs from the user name */
     authUsername?: string;
-    /** Its port, default 5060 */
+    /** Its port, default 5060 (TLS: 5061) */
     registrarPort?: number;
+    /** udp (default) or tls: SIP over an encrypted connection */
+    transport?: 'udp' | 'tls';
     /** User name of the IP phone */
     username: string;
     /** Its password */
@@ -110,6 +118,12 @@ export class SipUA extends EventEmitter {
     private readonly timers: Timers;
     private readonly log: Logger;
     private socket: dgram.Socket | null = null;
+    /** The connection with the transport TLS */
+    private tlsSocket: tls.TLSSocket | null = null;
+    /** Received bytes of the TLS connection not yet a whole message */
+    private stream: Buffer = Buffer.alloc(0);
+    /** Name in the certificate of the server (TLS) */
+    private tlsServername = '';
     registrarIp = '';
     /** Port the requests go to (from DNS SRV or the settings) */
     targetPort = 5060;
@@ -147,6 +161,7 @@ export class SipUA extends EventEmitter {
         const { timers, log, ...rest } = opts;
         this.opts = {
             registrarPort: 5060,
+            transport: 'udp',
             domain: '',
             authUsername: '',
             displayName: '',
@@ -172,6 +187,11 @@ export class SipUA extends EventEmitter {
         return this.opts.domain || this.registrarIp || this.opts.registrar;
     }
 
+    /** SIP over TLS: one connection, no retransmissions */
+    get reliable(): boolean {
+        return this.opts.transport === 'tls';
+    }
+
     /** An account of an online provider (own SIP domain): its other devices keep their registrations */
     get provider(): boolean {
         return !!this.opts.domain;
@@ -185,13 +205,18 @@ export class SipUA extends EventEmitter {
     async resolveTarget(): Promise<void> {
         const name = this.opts.registrar || this.opts.domain;
         this.allowedIps = new Set();
-        this.targetPort = this.opts.registrarPort;
+        // the default port of SIP over TLS is 5061; 5060 in the settings is the default of UDP
+        this.targetPort = this.reliable && this.opts.registrarPort === 5060 ? 5061 : this.opts.registrarPort;
+        this.tlsServername = isIPv4(name) ? '' : name;
         if (isIPv4(name)) {
             this.registrarIp = name;
             this.allowedIps.add(name);
             return;
         }
-        const srv = await dns.resolveSrv(`_sip._udp.${name}`).catch(() => []);
+        let srv = await dns.resolveSrv(`${this.reliable ? '_sips._tcp' : '_sip._udp'}.${name}`).catch(() => []);
+        if (this.reliable && !srv.length) {
+            srv = await dns.resolveSrv(`_sip._tls.${name}`).catch(() => []);
+        }
         srv.sort((a, b) => a.priority - b.priority || b.weight - a.weight);
         for (const r of srv) {
             const ips = await dns.resolve4(r.name).catch(() => [] as string[]);
@@ -201,6 +226,8 @@ export class SipUA extends EventEmitter {
             if (!this.registrarIp && ips.length) {
                 this.registrarIp = ips[0];
                 this.targetPort = r.port;
+                // the certificate carries the name of the server the record points to
+                this.tlsServername = r.name.replace(/\.$/, '');
             }
         }
         if (!this.registrarIp) {
@@ -240,7 +267,8 @@ export class SipUA extends EventEmitter {
     }
 
     contactValue(): string {
-        return `<sip:${this.opts.username}@${this.contactHost}:${this.contactPort}>`;
+        const transport = this.reliable ? ';transport=tls' : '';
+        return `<sip:${this.opts.username}@${this.contactHost}:${this.contactPort}${transport}>`;
     }
 
     /**
@@ -252,6 +280,12 @@ export class SipUA extends EventEmitter {
         this.registrarIp = '';
         await this.resolveTarget();
         this.localIp = this.opts.localAddress || (await this.routeAddress(this.registrarIp));
+        if (this.reliable) {
+            this.setStatus('registering');
+            this.registerLoop(true).catch((e: Error) => this.log.warn(`Registration: ${e.message}`));
+            this.startKeepalive();
+            return;
+        }
         const sock = dgram.createSocket('udp4');
         this.socket = sock;
         try {
@@ -276,11 +310,102 @@ export class SipUA extends EventEmitter {
         this.log.debug(`SIP socket on ${this.localIp}:${this.localPort}, registrar ${this.registrarIp}`);
         this.setStatus('registering');
         this.registerLoop(true).catch((e: Error) => this.log.warn(`Registration: ${e.message}`));
+        this.startKeepalive();
+    }
+
+    /** Keeps the NAT mapping (UDP) or the connection (TLS, the CRLF ping of RFC 5626) open */
+    private startKeepalive(): void {
         if (this.opts.keepaliveSec > 0) {
             this.keepaliveTimer = this.timers.setInterval(
                 () => this.sendRaw('\r\n\r\n'),
                 this.opts.keepaliveSec * 1000,
             );
+        }
+    }
+
+    /**
+     * Opens the TLS connection to the server; the certificate must match its name.
+     */
+    private async connectTls(): Promise<void> {
+        // TCP from the own address (the one towards the server, or the one in the settings), TLS on top
+        const raw = net.connect({
+            host: this.registrarIp,
+            port: this.targetPort,
+            localAddress: this.localIp || undefined,
+        });
+        const sock = tls.connect({
+            socket: raw,
+            // the name the certificate is checked against
+            host: this.tlsServername || this.registrarIp,
+            servername: this.tlsServername || undefined,
+            minVersion: 'TLSv1.2',
+        });
+        await new Promise<void>((resolve, reject) => {
+            const fail = (e: Error): void => {
+                sock.destroy();
+                reject(e);
+            };
+            sock.setTimeout(10_000, () => fail(new Error('timeout: no TLS connection')));
+            sock.once('error', fail);
+            sock.once('secureConnect', () => {
+                sock.removeListener('error', fail);
+                sock.setTimeout(0);
+                resolve();
+            });
+        });
+        if (this.stopped) {
+            sock.destroy();
+            throw new Error('stopped');
+        }
+        this.tlsSocket = sock;
+        this.stream = Buffer.alloc(0);
+        sock.setKeepAlive(true, 30_000);
+        sock.on('data', (chunk: Buffer) => this.onStream(chunk));
+        sock.on('error', e => this.log.debug(`SIP TLS: ${e.message}`));
+        sock.on('close', () => this.onTlsClosed(sock));
+        this.localPort = sock.localPort || 0;
+        this.contactHost = this.localIp;
+        this.contactPort = this.localPort;
+        this.log.debug(
+            `SIP over TLS to ${this.tlsServername || this.registrarIp} (${this.registrarIp}:${this.targetPort}), ` +
+                `${sock.getProtocol()}, local ${this.localIp}:${this.localPort}`,
+        );
+    }
+
+    /** The server closed the connection or it broke: the next registration opens a new one */
+    private onTlsClosed(sock: tls.TLSSocket): void {
+        if (this.tlsSocket !== sock) {
+            return;
+        }
+        this.tlsSocket = null;
+        for (const [, c] of this.clients) {
+            this.timers.clearTimeout(c.timer);
+            this.timers.clearTimeout(c.retransmit);
+            c.reject(new Error('connection closed'));
+        }
+        this.clients.clear();
+        if (this.stopped) {
+            return;
+        }
+        this.registered = false;
+        this.log.info('The TLS connection to the SIP server was closed, connecting again');
+        this.setStatus('registering', 'connection closed');
+        this.timers.clearTimeout(this.refreshTimer);
+        this.refreshTimer = this.timers.setTimeout(() => this.again(), 2000);
+    }
+
+    /** Bytes of the TLS connection: cuts them into SIP messages (Content-Length) */
+    private onStream(chunk: Buffer): void {
+        this.stream = Buffer.concat([this.stream, chunk]);
+        const { messages, rest } = sip.splitStream(this.stream);
+        this.stream = rest;
+        if (rest.length > 256 * 1024) {
+            this.log.warn('SIP TLS: message too long, connection closed');
+            this.tlsSocket?.destroy();
+            return;
+        }
+        for (const m of messages) {
+            this.onMessage(m);
         }
     }
 
@@ -331,6 +456,10 @@ export class SipUA extends EventEmitter {
         this.clients.clear();
         this.socket?.close();
         this.socket = null;
+        const t = this.tlsSocket;
+        this.tlsSocket = null;
+        t?.end();
+        t?.destroy();
         this.setStatus('stopped');
     }
 
@@ -359,6 +488,9 @@ export class SipUA extends EventEmitter {
             return;
         }
         try {
+            if (this.reliable && !this.tlsSocket) {
+                await this.connectTls();
+            }
             if (firstRun && !this.provider) {
                 // learns the address the registrar sees, and removes leftovers of an earlier run (FRITZ!Box: the
                 // account belongs to this phone alone; at an online provider other devices use it as well)
@@ -535,7 +667,10 @@ export class SipUA extends EventEmitter {
 
     buildRequest(spec: RequestSpec): string {
         const headers: sip.HeaderList = [
-            ['Via', `SIP/2.0/UDP ${this.contactHost}:${this.contactPort};branch=${spec.branch};rport`],
+            [
+                'Via',
+                `SIP/2.0/${this.reliable ? 'TLS' : 'UDP'} ${this.contactHost}:${this.contactPort};branch=${spec.branch};rport`,
+            ],
             ['Max-Forwards', '70'],
             ['From', spec.from],
             ['To', spec.to],
@@ -554,8 +689,8 @@ export class SipUA extends EventEmitter {
      * Sends a request as a client transaction; rejects with "timeout" after 32 s without a final response.
      */
     request(spec: RequestSpec, onProvisional?: (res: sip.SipMessage) => void): Promise<sip.SipMessage> {
-        if (!this.socket) {
-            return Promise.reject(new Error('not started'));
+        if (this.reliable ? !this.tlsSocket : !this.socket) {
+            return Promise.reject(new Error(this.reliable ? 'no TLS connection' : 'not started'));
         }
         spec.branch = spec.branch || sip.newBranch();
         const text = this.buildRequest(spec);
@@ -577,6 +712,8 @@ export class SipUA extends EventEmitter {
                 return; // one try without retransmissions; stop() waits a bounded time for the answer
             }
             let interval = T1;
+            // a reliable transport (TLS) delivers the request: no retransmissions, only the timeout
+            const retransmits = !this.reliable;
             const again = (): void => {
                 if (!this.clients.has(key) || entry.gotProvisional) {
                     return;
@@ -585,7 +722,9 @@ export class SipUA extends EventEmitter {
                 interval = spec.method === 'INVITE' ? interval * 2 : Math.min(interval * 2, T2);
                 entry.retransmit = this.timers.setTimeout(again, interval);
             };
-            entry.retransmit = this.timers.setTimeout(again, interval);
+            if (retransmits) {
+                entry.retransmit = this.timers.setTimeout(again, interval);
+            }
             entry.timer = this.timers.setTimeout(() => {
                 // an INVITE that rings waits for the answer, the caller ends it with CANCEL
                 if (spec.method === 'INVITE' && entry.gotProvisional) {
@@ -621,9 +760,13 @@ export class SipUA extends EventEmitter {
     }
 
     /**
-     * A datagram to the registrar
+     * A message to the registrar: a datagram, or over the TLS connection
      */
     sendRaw(text: string): void {
+        if (this.reliable) {
+            this.tlsSocket?.write(text);
+            return;
+        }
         this.socket?.send(text, this.targetPort, this.registrarIp, e => {
             if (e) {
                 this.log.debug(`SIP send: ${e.message}`);
@@ -640,6 +783,11 @@ export class SipUA extends EventEmitter {
             }
             return;
         }
+        this.onMessage(buf);
+    }
+
+    /** A SIP message of the registrar (a datagram, or cut from the TLS connection) */
+    private onMessage(buf: Buffer): void {
         const msg = sip.parse(buf);
         if (!msg) {
             return; // keepalive answer or garbage

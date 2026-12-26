@@ -34,6 +34,10 @@ export interface MediaInfo {
     direction: string;
     /** Packet time in ms */
     ptime: number;
+    /** Transport of the stream: RTP/AVP, or RTP/SAVP with SRTP */
+    proto: string;
+    /** Values of the a=crypto lines (SDES keys for SRTP) */
+    crypto: string[];
 }
 
 export interface Codec {
@@ -52,6 +56,10 @@ export function buildSdp(o: {
     sessionId?: number;
     version?: number;
     direction?: string;
+    /** a=crypto value: the stream is SRTP (RTP/SAVP) with this key */
+    crypto?: string;
+    /** Transport in the m line; default RTP/SAVP with a key, RTP/AVP without */
+    proto?: string;
 }): string {
     const id = o.sessionId || Math.floor(Date.now() / 1000);
     const pts = o.codecs.map(c => CODECS[c].pt);
@@ -62,13 +70,16 @@ export function buildSdp(o: {
         's=ioBroker',
         `c=IN IP4 ${o.address}`,
         't=0 0',
-        `m=audio ${o.port} RTP/AVP ${[...pts, ...(event !== null ? [event] : [])].join(' ')}`,
+        `m=audio ${o.port} ${o.proto || (o.crypto ? 'RTP/SAVP' : 'RTP/AVP')} ${[...pts, ...(event !== null ? [event] : [])].join(' ')}`,
     ];
     for (const c of o.codecs) {
         lines.push(`a=rtpmap:${CODECS[c].pt} ${c}/${CODECS[c].rate}`);
     }
     if (event !== null) {
         lines.push(`a=rtpmap:${event} telephone-event/8000`, `a=fmtp:${event} 0-15`);
+    }
+    if (o.crypto) {
+        lines.push(`a=crypto:${o.crypto}`);
     }
     lines.push('a=ptime:20', `a=${o.direction || 'sendrecv'}`);
     return `${lines.join('\r\n')}\r\n`;
@@ -93,20 +104,22 @@ export function parseSdp(sdp: string): MediaInfo | null {
                 inAudio = false;
                 continue;
             }
-            const m = /^audio\s+(\d+)\s+\S+\s*(.*)$/.exec(value);
+            const m = /^audio\s+(\d+)\s+(\S+)\s*(.*)$/.exec(value);
             inAudio = !!m;
             if (m) {
                 seenAudio = true;
                 media = {
                     address: '',
                     port: Number(m[1]),
-                    formats: m[2]
+                    formats: m[3]
                         .split(/\s+/)
                         .filter(Boolean)
                         .map(p => ({ pt: Number(p), name: '', rate: 8000 })),
                     telephoneEvent: null,
                     direction: '',
                     ptime: 20,
+                    proto: m[2],
+                    crypto: [],
                 };
             }
         } else if (type === 'c') {
@@ -131,6 +144,9 @@ export function parseSdp(sdp: string): MediaInfo | null {
             const map = /^rtpmap:(\d+)\s+([^/\s]+)\/(\d+)/.exec(value);
             if (map) {
                 rtpmap[Number(map[1])] = { name: map[2], rate: Number(map[3]) };
+            }
+            if (value.startsWith('crypto:')) {
+                media.crypto.push(value.slice(7));
             }
             const pt = /^ptime:(\d+)/.exec(value);
             if (pt) {

@@ -150,5 +150,13 @@
     "SIP domain (online provider)": "SIP-domein (online provider)",
     "Only for an online provider, e.g. tel.t-online.de or sip.linphone.org; empty = FRITZ!Box": "Alleen voor een online provider, bijv. tel.t-online.de of sip.linphone.org; leeg = FRITZ!Box",
     "Authentication name": "Authenticatienaam",
-    "Only if the provider names one; empty = user name": "Alleen als de provider er een noemt; leeg = gebruikersnaam"
+    "Only if the provider names one; empty = user name": "Alleen als de provider er een noemt; leeg = gebruikersnaam",
+    "Transport": "Transport",
+    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net); the audio is not encrypted yet": "TLS versleutelt SIP en de aanmelding (poort 5061, bijv. secure.dus.net); het geluid is nog niet versleuteld",
+    "UDP (FRITZ!Box, most providers)": "UDP (FRITZ!Box, de meeste providers)",
+    "TLS (encrypted)": "TLS (versleuteld)",
+    "Encrypt the audio (SRTP)": "Geluid versleutelen (SRTP)",
+    "On: calls without encrypted audio are refused; only with the transport TLS, its keys travel in SIP": "Aan: oproepen zonder versleuteld geluid worden geweigerd; alleen met transport TLS, de sleutels gaan via SIP",
+    "Off (encrypted only when the caller offers it)": "Uit (alleen versleuteld als de beller het aanbiedt)",
+    "On": "Aan"
 }

@@ -255,3 +255,33 @@ export function cseqOf(msg: SipMessage): { seq: number; method: string } {
     const [seq, method] = first(msg, 'cseq').split(/\s+/);
     return { seq: Number(seq) || 0, method: (method || '').toUpperCase() };
 }
+
+/**
+ * Cuts the bytes of a stream connection (TLS) into whole SIP messages by their Content-Length (RFC 3261 18.3).
+ * Empty lines between the messages (the CRLF keepalive of RFC 5626) are skipped.
+ *
+ * @param buf - received bytes
+ * @returns the whole messages and the bytes of the next, incomplete one
+ */
+export function splitStream(buf: Buffer): { messages: Buffer[]; rest: Buffer } {
+    const messages: Buffer[] = [];
+    let pos = 0;
+    for (;;) {
+        while (pos < buf.length && (buf[pos] === 0x0d || buf[pos] === 0x0a)) {
+            pos++;
+        }
+        const end = buf.indexOf('\r\n\r\n', pos);
+        if (end < 0) {
+            break;
+        }
+        const head = buf.subarray(pos, end).toString();
+        const m = /^(?:content-length|l)[ \t]*:[ \t]*(\d+)/im.exec(head);
+        const total = end + 4 + (m ? Number(m[1]) : 0);
+        if (buf.length < total) {
+            break;
+        }
+        messages.push(buf.subarray(pos, total));
+        pos = total;
+    }
+    return { messages, rest: buf.subarray(pos) };
+}
