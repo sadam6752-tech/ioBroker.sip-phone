@@ -23,7 +23,7 @@ export interface RtpOptions {
     localIp: string;
     portMin: number;
     portMax: number;
-    /** Look for DTMF tones in the audio (event 'tone', and 'tone-on' while the key is held) */
+    /** Look for DTMF tones in the audio (event 'tone' with the key and the time it began, 'tone-on' while it is held) */
     dtmfTones?: boolean;
     timers: Timers;
     log: Logger;
@@ -329,11 +329,11 @@ export class RtpSession extends EventEmitter {
         if (gap) {
             this.tones.skip(gap > 0 ? gap : FRAME * 50); // backwards: the remote started again
         }
-        const keys = this.tones.push(pcm);
+        const keys = this.tones.push(pcm, Date.now());
         for (const key of keys) {
-            this.emit('tone', key);
+            this.emit('tone', key, this.tones.since);
         }
-        if (this.tones.active) {
+        if (this.tones.sounding) {
             this.emit('tone-on');
         }
     }

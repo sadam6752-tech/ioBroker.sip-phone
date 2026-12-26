@@ -53,17 +53,29 @@ export class DtmfDetector {
     private readonly frame = new Int16Array(FRAME);
     private filled = 0;
     private candidate = '';
+    private candidateAt = 0;
     private seen = 0;
     private missing = 0;
     /** The key whose tone is on, '' = none */
-    active = '';
+    private active = '';
+    private at = 0;
+    /** When the samples arrived in which the last recognized tone began */
+    since = 0;
+
+    /** The tone of a key is in the last frame */
+    get sounding(): boolean {
+        return this.active !== '' && this.missing === 0;
+    }
 
     /**
      * Takes the next samples (any number).
      *
+     * @param pcm the samples
+     * @param at when they arrived (ms)
      * @returns the keys whose tone was recognized in them
      */
-    push(pcm: Int16Array): string[] {
+    push(pcm: Int16Array, at = 0): string[] {
+        this.at = at;
         const keys: string[] = [];
         let pos = 0;
         while (pos < pcm.length) {
@@ -121,6 +133,7 @@ export class DtmfDetector {
         if (!key || key !== this.candidate) {
             this.candidate = key;
             this.seen = 0;
+            this.candidateAt = this.at;
         }
         if (key) {
             this.seen++;
@@ -128,56 +141,78 @@ export class DtmfDetector {
         if (!this.active && key && this.seen >= ON_FRAMES) {
             this.active = key;
             this.missing = 0;
+            this.since = this.candidateAt;
             return key;
         }
         return '';
     }
 }
 
-/** Longest time between the SIP message or event of a key and its tone */
-const SAME_KEY_MS = 1000;
+/**
+ * The SIP message or event of a key belongs to a tone that begins at most this much later or ended at most this much
+ * earlier. Measured at a FRITZ!Box 7690: 5 to 10 ms from the beginning of the tone, either may be first; an event is
+ * reported only when the key is released.
+ */
+const SAME_KEY_MS = 250;
 
-export type KeySource = 'signal' | 'tone';
-
-interface CountedKey {
+interface Tone {
     key: string;
-    source: KeySource;
-    at: number;
+    end: number;
 }
 
 /**
- * Counts a key once when it comes both as a signal (SIP INFO, RFC 4733) and as a tone, in any order. The same key
- * twice from one source is two keys.
+ * Counts a key once when it comes both as a signal (SIP INFO, RFC 4733) and as a tone, in any order. Every signal
+ * cancels at most one tone and the other way round, so the same key pressed twice stays two keys. The times are those
+ * of the arrival.
  */
 export class KeyFilter {
-    /** Counted keys that the other source has not reported yet */
-    private open: CountedKey[] = [];
-    private lastTone: CountedKey | null = null;
+    /** Counted tones without a signal so far */
+    private tones: Tone[] = [];
+    /** Counted signals without a tone so far */
+    private signals: Array<{ key: string; at: number }> = [];
+    private lastTone: Tone | null = null;
 
     /**
-     * Takes a key.
+     * Takes a key that came as SIP INFO or RFC 4733 event.
      *
-     * @returns false when it is the second report of a key that was counted already
+     * @returns false when its tone was counted already
      */
-    accept(key: string, source: KeySource, now: number): boolean {
-        this.open = this.open.filter(k => now - k.at <= SAME_KEY_MS);
-        const counted = { key, source, at: now };
-        if (source === 'tone') {
-            this.lastTone = counted;
-        }
-        const i = this.open.findIndex(k => k.key === key && k.source !== source);
+    signal(key: string, now: number): boolean {
+        this.tones = this.tones.filter(t => now <= t.end + SAME_KEY_MS);
+        const i = this.tones.findIndex(t => t.key === key);
         if (i >= 0) {
-            this.open.splice(i, 1);
+            this.tones.splice(i, 1);
             return false;
         }
-        this.open.push(counted);
+        this.signals.push({ key, at: now });
         return true;
     }
 
-    /** The last key is still held: its signal may come only when it is released. */
+    /**
+     * Takes a key that came as a tone.
+     *
+     * @param key the key
+     * @param start when the tone began, a little before it was recognized
+     * @param now when it was recognized
+     * @returns false when its signal was counted already
+     */
+    tone(key: string, start: number, now: number): boolean {
+        const tone = { key, end: now };
+        this.lastTone = tone;
+        this.signals = this.signals.filter(s => s.at >= start - SAME_KEY_MS);
+        const i = this.signals.findIndex(s => s.key === key);
+        if (i >= 0) {
+            this.signals.splice(i, 1);
+            return false;
+        }
+        this.tones.push(tone);
+        return true;
+    }
+
+    /** The key of the last tone is still held. */
     toneOn(now: number): void {
         if (this.lastTone) {
-            this.lastTone.at = now;
+            this.lastTone.end = now;
         }
     }
 }

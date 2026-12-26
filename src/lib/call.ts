@@ -9,7 +9,7 @@
 import { EventEmitter } from 'node:events';
 import * as sip from './sip/message';
 import { buildSdp, parseSdp, pickCodec, type CodecName, type MediaInfo } from './sip/sdp';
-import { KeyFilter, type KeySource } from './audio/dtmf';
+import { KeyFilter } from './audio/dtmf';
 import { RtpSession } from './rtp';
 import { cryptoLine, newKeySalt, parseCrypto, SrtpContext, type SrtpCrypto } from './srtp';
 import { T1, TIMEOUT, type Reply, type SipUA } from './sip/ua';
@@ -610,11 +610,11 @@ export class Call extends EventEmitter {
             const signal = /Signal\s*=\s*([0-9*#A-D]|1[0-6])/i.exec(req.body);
             if (type.startsWith('application/dtmf-relay') && signal) {
                 const s = signal[1].toUpperCase();
-                this.onKey(s === '10' ? '*' : s === '11' ? '#' : s, 'signal');
+                this.onKey(s === '10' ? '*' : s === '11' ? '#' : s);
             } else if (type.startsWith('application/dtmf')) {
                 const d = req.body.trim().toUpperCase();
                 if (/^[0-9*#A-D]$/.test(d)) {
-                    this.onKey(d, 'signal');
+                    this.onKey(d);
                 }
             }
             return;
@@ -672,17 +672,23 @@ export class Call extends EventEmitter {
 
     /** Listens to the keys of the stream: RFC 4733 events and tones */
     private listenKeys(rtp: RtpSession): void {
-        rtp.on('dtmf', (d: string) => this.onKey(d, 'signal'));
-        rtp.on('tone', (d: string) => this.onKey(d, 'tone'));
+        rtp.on('dtmf', (d: string) => this.onKey(d));
+        rtp.on('tone', (d: string, since: number) => this.onKey(d, since));
         rtp.on('tone-on', () => this.keys.toneOn(Date.now()));
     }
 
-    /** A key from one of the sources: the same key as signal and as tone counts once */
-    private onKey(digit: string, source: KeySource): void {
-        const counts = this.keys.accept(digit, source, Date.now());
+    /**
+     * A key from one of the sources: the same key as signal and as tone counts once.
+     *
+     * @param digit the key
+     * @param toneSince when its tone began; undefined for SIP INFO and RTP events
+     */
+    private onKey(digit: string, toneSince?: number): void {
+        const now = Date.now();
+        const counts = toneSince === undefined ? this.keys.signal(digit, now) : this.keys.tone(digit, toneSince, now);
         // without the digit: it may belong to a PIN
         this.opts.log.debug(
-            `Call ${this.number || 'anonymous'}: key as ${source === 'tone' ? 'tone in the audio' : 'SIP INFO or RTP event'}${
+            `Call ${this.number || 'anonymous'}: key as ${toneSince === undefined ? 'SIP INFO or RTP event' : 'tone in the audio'}${
                 counts ? '' : ', already counted'
             }`,
         );

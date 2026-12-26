@@ -7,6 +7,7 @@ const { concat, silence } = require('../../build/lib/audio/pcm');
 const g711 = require('../../build/lib/audio/g711');
 const { RtpSession } = require('../../build/lib/rtp');
 const { SrtpContext, newKeySalt } = require('../../build/lib/srtp');
+const { askPin } = require('../../build/lib/pin');
 const { Phone } = require('../../build/lib/phone');
 const { startRegistrar } = require('../helpers/mock-registrar');
 
@@ -121,39 +122,56 @@ describe('DTMF tones in the audio', () => {
 });
 
 describe('Keys from two sources', () => {
-    /** @param {Array<[string, 'signal' | 'tone', number]>} list - key, source and time */
+    /**
+     * @param {Array<[string, 'info' | 'tone', number, number?]>} list - key, source, time (of a tone: its beginning)
+     *   and for a tone how long it is (default 80 ms)
+     */
     const count = list => {
         const f = new KeyFilter();
-        return list
-            .filter(([k, s, t]) => f.accept(k, s, t))
-            .map(([k]) => k)
+        const steps = list.flatMap(([k, source, at, ms = 80]) =>
+            source === 'info'
+                ? [{ at, run: () => (f.signal(k, at) ? k : '') }]
+                : [
+                      { at: at + 20, run: () => (f.tone(k, at, at + 20) ? k : '') },
+                      { at: at + ms, run: () => (f.toneOn(at + ms), '') },
+                  ],
+        );
+        return steps
+            .sort((a, b) => a.at - b.at)
+            .map(s => s.run())
             .join('');
     };
 
-    it('counts a key once, whichever source is first', () => {
-        assert.equal(count([['1', 'signal', 0], ['1', 'tone', 80], ['2', 'tone', 900]]), '12'); // prettier-ignore
-        assert.equal(count([['1', 'tone', 0], ['1', 'signal', 700], ['2', 'tone', 900]]), '12'); // prettier-ignore
-        assert.equal(count([['1', 'tone', 0], ['2', 'tone', 200], ['1', 'signal', 300], ['2', 'signal', 500]]), '12'); // prettier-ignore
+    it('SIP INFO before the tone', () => {
+        assert.equal(count([['1', 'info', 0], ['1', 'tone', 7], ['2', 'tone', 300]]), '12'); // prettier-ignore
+        assert.equal(count([['1', 'info', 0], ['1', 'tone', 240]]), '1'); // prettier-ignore
+        assert.equal(count([['1', 'info', 0], ['1', 'tone', 260]]), '11', 'too far away: two keys'); // prettier-ignore
     });
 
-    it('counts the same key twice from one source, and when both sources report both', () => {
-        assert.equal(count([['1', 'signal', 0], ['1', 'signal', 200]]), '11'); // prettier-ignore
-        assert.equal(count([['1', 'tone', 0], ['1', 'tone', 200]]), '11'); // prettier-ignore
-        assert.equal(count([['1', 'signal', 0], ['1', 'tone', 50], ['1', 'tone', 250]]), '11'); // prettier-ignore
-        assert.equal(count([['1', 'tone', 0], ['1', 'tone', 200], ['1', 'signal', 250], ['1', 'signal', 400]]), '11'); // prettier-ignore
+    it('SIP INFO after the tone', () => {
+        assert.equal(count([['1', 'tone', 0], ['1', 'info', 10], ['2', 'tone', 300]]), '12'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0], ['1', 'info', 320]]), '1'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0], ['1', 'info', 340]]), '11', 'too far away: two keys'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0], ['2', 'tone', 150], ['1', 'info', 200], ['2', 'info', 300]]), '12'); // prettier-ignore
     });
 
-    it('a key much later is a new one', () => {
-        assert.equal(count([['1', 'signal', 0], ['1', 'tone', 1500]]), '11'); // prettier-ignore
+    it('a fast 11 only as tones or only as SIP INFO', () => {
+        assert.equal(count([['1', 'tone', 0], ['1', 'tone', 150]]), '11'); // prettier-ignore
+        assert.equal(count([['1', 'info', 0], ['1', 'info', 150]]), '11'); // prettier-ignore
     });
 
-    it('a held key: the signal comes when it is released', () => {
-        const f = new KeyFilter();
-        assert.equal(f.accept('1', 'tone', 0), true);
-        for (let t = 20; t <= 3000; t += 20) {
-            f.toneOn(t);
-        }
-        assert.equal(f.accept('1', 'signal', 3200), false);
+    it('a fast 11 with SIP INFO and tones', () => {
+        assert.equal(count([['1', 'info', 0], ['1', 'tone', 7], ['1', 'info', 150], ['1', 'tone', 157]]), '11'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0], ['1', 'info', 10], ['1', 'tone', 150], ['1', 'info', 160]]), '11'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0], ['1', 'tone', 150], ['1', 'info', 200], ['1', 'info', 260]]), '11'); // prettier-ignore
+        // a mobile phone: only the first key comes as SIP INFO too
+        assert.equal(count([['1', 'tone', 0], ['1', 'info', 10], ['1', 'tone', 150]]), '11'); // prettier-ignore
+    });
+
+    it('a long key press: the signal comes at the beginning or when it is released', () => {
+        assert.equal(count([['1', 'info', 0], ['1', 'tone', 7, 3000]]), '1'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0, 3000], ['1', 'info', 3200]]), '1'); // prettier-ignore
+        assert.equal(count([['1', 'tone', 0, 3000], ['1', 'info', 3300]]), '11'); // prettier-ignore
     });
 });
 
@@ -220,6 +238,28 @@ describe('DTMF tones in an RTP stream', () => {
         const tx = new SrtpContext(crypto);
         await send(packets(typed('12')).map(p => tx.protect(p)));
         assert.equal(got, '12');
+    });
+
+    it('reports a held key once, with the time its tone began', async () => {
+        await start(true);
+        const begin = [];
+        const arrived = []; // one time per packet, taken right after the tones were looked for in it
+        let last = 0;
+        rtp.on('tone', (k, since) => begin.push(since));
+        rtp.on('tone-on', () => (last = arrived.length));
+        rtp.on('audio', () => arrived.push(Date.now()));
+        const [before, held] = [packets(silence(200)), packets(concat(key('1', 600), silence(200)), 'PCMA', { seq: 11, ts: 2600 })]; // prettier-ignore
+        for (const p of before) {
+            await send([p]);
+        }
+        for (const p of held) {
+            sock.send(p, rtp.port, '127.0.0.1');
+            await sleep(20);
+        }
+        assert.equal(got, '1');
+        assert.equal(arrived.length, 50);
+        assert.ok(begin[0] >= arrived[9] && begin[0] <= arrived[10], 'began with the first packet of the tone');
+        assert.equal(last, 39, 'ends with the last packet of the tone, not with the pause after it');
     });
 
     it('a pause without packets separates the same key, late packets do not', async () => {
@@ -387,6 +427,23 @@ describe('DTMF tones in a call against a mock FRITZ!Box', function () {
         const keyLines = lines.filter(l => l.includes('key as'));
         assert.equal(keyLines.length, 4);
         assert.equal(new Set(keyLines).size, 1, 'the lines do not differ by the key');
+    });
+
+    it('a PIN with the same key twice while the prompt is spoken', async () => {
+        const incoming = await connect();
+        let over = false;
+        const say = () => call.rtp.play(silence(3000)).then(() => (over = true));
+        const result = askPin(call, { timers, say }, { pin: '1123', prompt: 'PIN', wrong: 'wrong', onWrong: () => {} });
+        await sleep(300);
+        await tone('1');
+        reg.keyCall(incoming, '1');
+        for (const k of '123#') {
+            await tone(k);
+        }
+        assert.equal(heard, '1123#');
+        assert.equal(over, false, 'the prompt is still spoken');
+        assert.equal(await result, 'ok');
+        assert.equal(call.dtmf, '');
     });
 
     it('switched off: tones are not keys', async () => {
