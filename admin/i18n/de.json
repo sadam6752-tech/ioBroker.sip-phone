@@ -29,6 +29,8 @@
     "SIP INFO (FRITZ!Box)": "SIP-INFO-Nachricht (FRITZ!Box)",
     "RFC 2833 events": "RFC-2833-Ereignisse",
     "Received digits are always understood in both ways": "Empfangene Ziffern werden immer auf beide Arten verstanden",
+    "Recognize key tones in the audio": "Tastentöne im Gesprächston erkennen",
+    "For lines that send the keys of a mobile phone only as tones, e.g. when a PIN is always refused. Keys sent as SIP INFO or RFC 2833 events work without it": "Für Anschlüsse, die Tasten eines Handys nur als Töne übertragen, z. B. wenn eine PIN immer abgelehnt wird. Tasten als SIP INFO oder RFC-2833-Ereignis funktionieren auch ohne diese Einstellung",
     "Speech output (TTS)": "Sprachausgabe (TTS)",
     "Voice (empty = default of the instance)": "Stimme (leer = Standard der Instanz)",
     "Volume of messages (dB)": "Lautstärke der Ansagen (dB)",

@@ -29,6 +29,8 @@
     "SIP INFO (FRITZ!Box)": "SIP INFO 消息 (FRITZ!Box)",
     "RFC 2833 events": "RFC 2833 事件",
     "Received digits are always understood in both ways": "接收的数字两种方式都能识别",
+    "Recognize key tones in the audio": "识别音频中的按键音",
+    "For lines that send the keys of a mobile phone only as tones, e.g. when a PIN is always refused. Keys sent as SIP INFO or RFC 2833 events work without it": "适用于仅以音频音调传送手机按键的线路，例如 PIN 总是被拒绝时。通过 SIP INFO 或 RFC 2833 事件发送的按键无需此选项",
     "Speech output (TTS)": "语音输出（TTS）",
     "Voice (empty = default of the instance)": "语音（空 = 实例默认）",
     "Volume of messages (dB)": "消息音量（dB）",

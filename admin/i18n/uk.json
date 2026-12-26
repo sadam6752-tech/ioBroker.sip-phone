@@ -29,6 +29,8 @@
     "SIP INFO (FRITZ!Box)": "Повідомлення SIP INFO (FRITZ!Box)",
     "RFC 2833 events": "Події RFC 2833",
     "Received digits are always understood in both ways": "Отримані цифри завжди розпізнаються обома способами",
+    "Recognize key tones in the audio": "Розпізнавати тональні сигнали клавіш у звуці",
+    "For lines that send the keys of a mobile phone only as tones, e.g. when a PIN is always refused. Keys sent as SIP INFO or RFC 2833 events work without it": "Для ліній, які передають клавіші мобільного телефону лише тонами, наприклад якщо PIN завжди відхиляється. Клавіші через SIP INFO або події RFC 2833 працюють і без цього",
     "Speech output (TTS)": "Синтез мовлення (TTS)",
     "Voice (empty = default of the instance)": "Голос (порожньо = типовий для екземпляра)",
     "Volume of messages (dB)": "Гучність повідомлень (дБ)",

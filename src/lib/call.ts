@@ -1,13 +1,15 @@
 /*
  * One call, outgoing or incoming. Outgoing: INVITE with an SDP offer, ringing, CANCEL when nobody answers, ACK.
  * Incoming: 180 Ringing, 200 OK with the SDP answer (sent again until the ACK comes), CANCEL of the caller.
- * Both: the RTP stream, DTMF in both directions (SIP INFO application/dtmf-relay — the only way the FRITZ!Box 6590 sends digits — and RFC 4733),
+ * Both: the RTP stream, DTMF in both directions (SIP INFO application/dtmf-relay, what the FRITZ!Box sends, and RFC 4733; received
+ * also as tones in the audio),
  * re-INVITE/UPDATE of a session timer, and BYE from either side.
  */
 
 import { EventEmitter } from 'node:events';
 import * as sip from './sip/message';
 import { buildSdp, parseSdp, pickCodec, type CodecName, type MediaInfo } from './sip/sdp';
+import { KeyFilter } from './audio/dtmf';
 import { RtpSession } from './rtp';
 import { cryptoLine, newKeySalt, parseCrypto, SrtpContext, type SrtpCrypto } from './srtp';
 import { T1, TIMEOUT, type Reply, type SipUA } from './sip/ua';
@@ -25,6 +27,8 @@ export interface CallOptions {
     number: string;
     codecs: CodecName[];
     dtmfMode: DtmfMode;
+    /** Received digits: also recognize tones in the audio */
+    dtmfTones?: boolean;
     rtpPortMin: number;
     rtpPortMax: number;
     /** on: the audio is encrypted (SRTP), calls without it are refused; off: SRTP only when the caller offers it */
@@ -88,6 +92,7 @@ export class Call extends EventEmitter {
     dtmf = '';
     /** While true (a PIN is typed) the digits still reach the listeners but are not kept in dtmf */
     secretDigits = false;
+    private readonly keys = new KeyFilter();
     private inviteBranch = '';
     private inviteCseq = 0;
     private inviteUri = '';
@@ -196,6 +201,7 @@ export class Call extends EventEmitter {
             localIp: this.ua.localIp,
             portMin: this.opts.rtpPortMin,
             portMax: this.opts.rtpPortMax,
+            dtmfTones: this.opts.dtmfTones,
             timers: this.opts.timers,
             log: this.opts.log,
         });
@@ -210,7 +216,7 @@ export class Call extends EventEmitter {
         if (this.state !== 'ringing') {
             return false; // the caller hung up meanwhile
         }
-        rtp.on('dtmf', (d: string) => this.onDigit(d));
+        this.listenKeys(rtp);
         const o = {
             toTag: this.localTag,
             headers: [
@@ -330,6 +336,7 @@ export class Call extends EventEmitter {
             localIp: this.ua.localIp,
             portMin: this.opts.rtpPortMin,
             portMax: this.opts.rtpPortMax,
+            dtmfTones: this.opts.dtmfTones,
             timers: this.opts.timers,
             log: this.opts.log,
         });
@@ -341,7 +348,7 @@ export class Call extends EventEmitter {
             this.finish('failed', (e as Error).message);
             return false;
         }
-        rtp.on('dtmf', (d: string) => this.onDigit(d));
+        this.listenKeys(rtp);
         this.setState('dialing');
         const ringTimer = this.opts.timers.setTimeout(() => {
             if (this.state === 'dialing' || this.state === 'ringing') {
@@ -603,11 +610,11 @@ export class Call extends EventEmitter {
             const signal = /Signal\s*=\s*([0-9*#A-D]|1[0-6])/i.exec(req.body);
             if (type.startsWith('application/dtmf-relay') && signal) {
                 const s = signal[1].toUpperCase();
-                this.onDigit(s === '10' ? '*' : s === '11' ? '#' : s);
+                this.onKey(s === '10' ? '*' : s === '11' ? '#' : s);
             } else if (type.startsWith('application/dtmf')) {
                 const d = req.body.trim().toUpperCase();
                 if (/^[0-9*#A-D]$/.test(d)) {
-                    this.onDigit(d);
+                    this.onKey(d);
                 }
             }
             return;
@@ -661,6 +668,33 @@ export class Call extends EventEmitter {
             return;
         }
         reply(501, 'Not Implemented');
+    }
+
+    /** Listens to the keys of the stream: RFC 4733 events and tones */
+    private listenKeys(rtp: RtpSession): void {
+        rtp.on('dtmf', (d: string) => this.onKey(d));
+        rtp.on('tone', (d: string, since: number) => this.onKey(d, since));
+        rtp.on('tone-on', (d: string) => this.keys.toneOn(d, Date.now()));
+    }
+
+    /**
+     * A key from one of the sources: the same key as signal and as tone counts once.
+     *
+     * @param digit the key
+     * @param toneSince when its tone began; undefined for SIP INFO and RTP events
+     */
+    private onKey(digit: string, toneSince?: number): void {
+        const now = Date.now();
+        const counts = toneSince === undefined ? this.keys.signal(digit, now) : this.keys.tone(digit, toneSince, now);
+        // without the digit: it may belong to a PIN
+        this.opts.log.debug(
+            `Call ${this.number || 'anonymous'}: key as ${toneSince === undefined ? 'SIP INFO or RTP event' : 'tone in the audio'}${
+                counts ? '' : ', already counted'
+            }`,
+        );
+        if (counts) {
+            this.onDigit(digit);
+        }
     }
 
     private onDigit(digit: string): void {

@@ -255,6 +255,8 @@ async function startRegistrar(opts) {
         port,
         state,
         rtpPort: () => rtp.address().port,
+        /** Sends one RTP packet to the phone (it sends first, so its port is known) */
+        sendRtp: packet => rtp.send(packet, state.rtpFrom.port, state.rtpFrom.address),
         /**
          * Calls the phone, like the FRITZ!Box does for an incoming call.
          *

@@ -262,6 +262,16 @@
                     "lg": 4,
                     "xl": 4
                 },
+                "dtmfTones": {
+                    "type": "checkbox",
+                    "label": "Recognize key tones in the audio",
+                    "help": "For lines that send the keys of a mobile phone only as tones, e.g. when a PIN is always refused. Keys sent as SIP INFO or RFC 2833 events work without it",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
                 "ttsProvider": {
                     "type": "select",
                     "label": "Speech output",
