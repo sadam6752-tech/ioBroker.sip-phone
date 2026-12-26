@@ -161,6 +161,17 @@ export class Call extends EventEmitter {
             this.reject(488, 'Not Acceptable Here', 'failed', 'no common codec');
             return false;
         }
+        {
+            const req = inv.req;
+            const head = ['require', 'supported', 'session-expires', 'allow']
+                .map(h => [h, sip.first(req, h)])
+                .filter(([, v]) => v)
+                .map(([h, v]) => `${h}: ${v}`);
+            this.opts.log.debug(`Call from ${this.number}: INVITE ${head.join(', ') || 'without extensions'}`);
+            this.opts.log.debug(
+                `Call from ${this.number}: formats ${inv.offer.formats.map(f => `${f.pt} ${f.name || '?'}/${f.rate || '?'}`).join(', ')}, telephone-event ${inv.offer.telephoneEvent ?? 'none'}`,
+            );
+        }
         this.opts.log.debug(
             `Call from ${this.number}: offer ${inv.offer.proto}, ${inv.offer.crypto.length} SRTP key(s)${
                 inv.offer.crypto.length ? ` (${inv.offer.crypto.map(c => c.split(' ')[1]).join(', ')})` : ''
@@ -579,6 +590,10 @@ export class Call extends EventEmitter {
         const method = req.method;
         if (method === 'BYE') {
             reply(200, 'OK');
+            const why = ['reason', 'warning'].map(h => sip.first(req, h)).filter(Boolean);
+            this.opts.log.debug(
+                `Call ${this.number || 'anonymous'}: BYE from the remote${why.length ? ` (${why.join('; ')})` : ''}`,
+            );
             this.finish(this.state === 'connected' ? this.endResult() : 'failed', 'remote hung up');
             return;
         }
@@ -634,6 +649,10 @@ export class Call extends EventEmitter {
         }
         if (method === 'CANCEL') {
             reply(200, 'OK');
+            const reason = sip.first(req, 'reason');
+            this.opts.log.debug(
+                `Call ${this.number || 'anonymous'}: CANCEL from the remote${reason ? ` (${reason})` : ''}`,
+            );
             if (this.invite && this.state === 'ringing') {
                 // the caller gave up while it rang
                 this.invite.reply(487, 'Request Terminated', { toTag: this.localTag });

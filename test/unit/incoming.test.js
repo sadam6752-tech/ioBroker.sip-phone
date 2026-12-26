@@ -285,6 +285,17 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
             await phone.route({ action: 'end', how: 'busy' });
         });
 
+        it('a second INVITE of the same call (fork to another registration) gets 482, the call goes on', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            reg.forkCall(c);
+            await waitFor(() => c.statuses.includes('482 INVITE'));
+            assert.equal(incoming.length, 1);
+            assert.deepEqual(await phone.route({ action: 'answer' }), { ok: true });
+            await waitFor(() => c.statuses.includes('200 INVITE'));
+            await phone.route({ action: 'end' });
+        });
+
         it('a ringing call can be rejected as busy', async () => {
             const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
             await waitFor(() => incoming.length === 1);

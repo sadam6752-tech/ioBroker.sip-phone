@@ -84,6 +84,8 @@ export const ROUTE_WAIT_MS = 3000;
 const ROUTE_IDLE_MS = 60_000;
 /** Pause after each message of a script */
 const ROUTE_PAUSE_MS = 800;
+/** A call of the scripts rings at least this long before it is answered: the Telekom hangs up an answer within ms */
+const ROUTE_MIN_RING_MS = 1000;
 
 /** A new incoming call handed to the scripts (state call.incoming) */
 export interface IncomingEvent {
@@ -138,6 +140,8 @@ interface Routed {
     idleTimer: unknown;
     /** The default action of the settings, when no script takes the call */
     fallback: () => void;
+    /** When it started ringing (ms) */
+    since: number;
 }
 
 /** One row of the table "Incoming calls" */
@@ -567,6 +571,7 @@ export class Phone extends EventEmitter {
             waitTimer: null,
             idleTimer: null,
             fallback: () => undefined,
+            since: Date.now(),
         };
         // the answering machine of the default action records the call itself
         let recordedElsewhere = false;
@@ -655,6 +660,14 @@ export class Phone extends EventEmitter {
         if ((m.action === 'answer' || needsLine) && call.state === 'ringing') {
             if (this.waiting === call) {
                 this.waiting = null;
+            }
+            // answered within a few ms, the Telekom (mobile callers over VoLTE) hangs up at once with a BYE
+            const rest = ROUTE_MIN_RING_MS - (Date.now() - r.since);
+            if (rest > 0) {
+                await new Promise<void>(resolve => this.timers.setTimeout(() => resolve(), rest));
+            }
+            if (call.state !== 'ringing') {
+                return { error: 'The call has ended', reason: 'NOT_CONNECTED' };
             }
             if (!(await call.answer())) {
                 return { error: 'The call could not be answered', reason: 'FAILED' };
