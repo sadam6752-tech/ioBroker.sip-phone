@@ -1,5 +1,10 @@
 # Older changes
 
+### 0.1.7 (2026-12-23)
+
+- (@ipod86) Speech output through ioBroker.sayit, with its voices to choose from in the settings
+- (@ipod86) Blockly blocks: call, call and ask for a key, send keys, hang up, call result
+
 ### 0.1.6 (2026-12-23)
 
 - (@sadam6752-tech) Two pauses can be set: after the person answers and between the key press and the confirmation of `ask` (tab Audio, or `startDelayMs` and `confirmDelayMs` per call)
