@@ -1,5 +1,9 @@
 # Older changes
 
+### 0.1.8 (2026-12-23)
+
+- (@sadam6752-tech) Phone conversations without AI: commands for devices through ioBroker.smart-text2command (German and English)
+
 ### 0.1.7 (2026-12-23)
 
 - (@ipod86) Speech output through ioBroker.sayit, with its voices to choose from in the settings

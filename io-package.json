@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.2.2",
+        "version": "0.2.3",
         "news": {
+            "0.2.3": {
+                "en": "The help for AI agents describes the command route (voice menus) and the answering machine",
+                "de": "Die Hilfe für KI-Agenten beschreibt den Befehl route (Sprachmenüs) und den Anrufbeantworter",
+                "ru": "Справка для ИИ-агентов описывает команду route (голосовые меню) и автоответчик",
+                "pt": "A ajuda para agentes de IA descreve o comando route (menus de voz) e o atendedor de chamadas",
+                "nl": "De hulp voor AI-agenten beschrijft de opdracht route (spraakmenu's) en het antwoordapparaat",
+                "fr": "L'aide destinée aux agents IA décrit la commande route (menus vocaux) et le répondeur",
+                "it": "La guida per gli agenti IA descrive il comando route (menu vocali) e la segreteria telefonica",
+                "es": "La ayuda para agentes de IA describe el comando route (menús de voz) y el contestador automático",
+                "pl": "Pomoc dla agentów AI opisuje polecenie route (menu głosowe) i automatyczną sekretarkę",
+                "uk": "Довідка для ШІ-агентів описує команду route (голосові меню) та автовідповідач",
+                "zh-cn": "面向 AI 代理的帮助现在介绍了 route 命令（语音菜单）和电话答录机"
+            },
             "0.2.2": {
                 "en": "Keys of a mobile phone that arrive only as tones in the voice are recognized, e.g. for a PIN; can be switched off on the tab Audio",
                 "de": "Handytasten, die nur als Töne im Gespräch ankommen, werden erkannt, z. B. für eine PIN; abschaltbar im Tab Ton",
@@ -80,19 +93,6 @@
                 "pl": "Wyjście mowy przez ioBroker.sayit (5.10 lub nowszy) z jego głosami; bloki Blockly: zadzwoń, zadzwoń i poproś o klawisz, wyślij klawisze, rozłącz, wynik połączenia",
                 "uk": "Озвучення через ioBroker.sayit (від 5.10) з його голосами; блоки Blockly: зателефонувати, зателефонувати й запитати клавішу, надіслати клавіші, покласти слухавку, результат дзвінка",
                 "zh-cn": "通过 ioBroker.sayit（5.10 或更高版本）及其语音进行语音输出；Blockly 积木：拨打、拨打并请求按键、发送按键、挂断、通话结果"
-            },
-            "0.1.6": {
-                "en": "Two pauses can be set: after the person answers and between the key press and the confirmation (settings or per call); ask with speech accepts a key pressed before the message starts",
-                "de": "Zwei Pausen sind einstellbar: nach dem Abnehmen und zwischen Tastendruck und Bestätigung (Einstellungen oder pro Anruf); ask mit Spracherkennung nimmt auch eine Taste vor Beginn der Ansage an",
-                "ru": "Настраиваются две паузы: после снятия трубки и между нажатием клавиши и подтверждением (в настройках или для отдельного звонка); ask с распознаванием речи принимает клавишу, нажатую до начала сообщения",
-                "pt": "Duas pausas configuráveis: após atender e entre a tecla premida e a confirmação (nas definições ou por chamada); ask com voz aceita uma tecla premida antes do início da mensagem",
-                "nl": "Twee pauzes zijn instelbaar: na het opnemen en tussen de toetsdruk en de bevestiging (instellingen of per oproep); ask met spraak accepteert een toets die vóór het begin van het bericht is ingedrukt",
-                "fr": "Deux pauses réglables : après le décrochage et entre l'appui sur la touche et la confirmation (réglages ou par appel) ; ask avec la voix accepte une touche pressée avant le début du message",
-                "it": "Due pause impostabili: dopo la risposta e tra la pressione del tasto e la conferma (impostazioni o per chiamata); ask con la voce accetta un tasto premuto prima dell'inizio del messaggio",
-                "es": "Dos pausas ajustables: tras descolgar y entre la pulsación de la tecla y la confirmación (ajustes o por llamada); ask con voz acepta una tecla pulsada antes de que empiece el mensaje",
-                "pl": "Można ustawić dwie pauzy: po odebraniu oraz między naciśnięciem klawisza a potwierdzeniem (ustawienia lub dla połączenia); ask z mową przyjmuje klawisz naciśnięty przed początkiem komunikatu",
-                "uk": "Налаштовуються дві паузи: після відповіді та між натисканням клавіші й підтвердженням (у налаштуваннях або для окремого дзвінка); ask із мовленням приймає клавішу, натиснуту до початку повідомлення",
-                "zh-cn": "可设置两个停顿：接听之后，以及按键与确认之间（在设置中或按每次呼叫）；带语音识别的 ask 也接受在消息开始前按下的按键"
             }
         },
         "titleLang": {

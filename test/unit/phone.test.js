@@ -412,6 +412,18 @@ describe('help', () => {
         assert.equal(io.common.messagebox, true);
     });
 
+    it('the text describes every command and every state', () => {
+        const { help } = helpAnswer();
+        for (const c of COMMANDS.filter(c => c.command !== 'help')) {
+            assert.ok(help.includes(`\n- ${c.command} {`), `command ${c.command} is not described`);
+        }
+        const io = require('../../io-package.json');
+        for (const o of io.instanceObjects.filter(o => o.type === 'state')) {
+            assert.ok(help.includes(o._id), `state ${o._id} is not described`);
+        }
+        assert.ok(help.length < 20000, 'pi-agent cuts a longer help');
+    });
+
     it('every command of the help is handled in main.ts', () => {
         const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/main.ts'), 'utf8');
         for (const c of COMMANDS) {
