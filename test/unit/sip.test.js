@@ -73,7 +73,8 @@ describe('SIP messages', () => {
 });
 
 describe('SIP over a stream (TLS)', () => {
-    const msg = body => `SIP/2.0 200 OK\r\nVia: SIP/2.0/TLS 1.2.3.4:5061\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
+    const msg = body =>
+        `SIP/2.0 200 OK\r\nVia: SIP/2.0/TLS 1.2.3.4:5061\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
 
     it('cuts two messages, skips keepalive line breaks and keeps an incomplete rest', () => {
         const one = msg('');

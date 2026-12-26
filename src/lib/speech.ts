@@ -410,6 +410,10 @@ export interface Phrases {
     greetingNamed: string;
     /** The conversation partner does not know the language of the call */
     languageUnsupported: string;
+    /** A script handed the call to the agent, but no PIN is set */
+    noPinSet: string;
+    /** A script lets the caller listen to the answering machine with the PIN, but none is set */
+    noPinMailbox: string;
     /** Answering machine: greeting before the beep */
     voicemailGreeting: string;
     /** Answering machine: after the message */
@@ -447,6 +451,14 @@ export interface Phrases {
         noMoreOld: string;
         offerOld: string;
         offerAgent: string;
+        /** Started by a script: the keys with the star key back instead of 9 */
+        keysBack: string;
+        /** Started by a script: at the end */
+        offerBack: string;
+        /** Started by a script, the caller can be called back */
+        keysBackCall: string;
+        /** Calling back: nobody answered */
+        noAnswer: string;
     };
 }
 
@@ -470,6 +482,8 @@ const PHRASES: Record<string, Phrases> = {
         introNamed: '{hello}, {name}, hier ist ioBroker.',
         greetingNamed: '{name}, was kann ich für dich tun?',
         languageUnsupported: 'Am Telefon verstehe ich nur Deutsch und Englisch. Auf Wiederhören.',
+        noPinSet: 'Die Steuerung ist ohne PIN nicht freigegeben. Auf Wiederhören.',
+        noPinMailbox: 'Der Anrufbeantworter ist ohne PIN nicht freigegeben.',
         voicemailGreeting:
             'Hallo, im Moment ist leider niemand erreichbar. Bitte hinterlassen Sie nach dem Ton eine Nachricht mit Ihrem Namen und Ihrer Rückrufnummer.',
         voicemailThanks: 'Vielen Dank für Ihre Nachricht. Auf Wiederhören.',
@@ -495,6 +509,11 @@ const PHRASES: Record<string, Phrases> = {
             noMoreOld: 'Das waren alle Nachrichten.',
             offerOld: 'Für die alten Nachrichten drücke die 1.',
             offerAgent: 'Für den Assistenten drücke die 9, oder lege einfach auf.',
+            keysBack: 'Wiederholen mit der 1, weiter mit der 2, löschen mit der 5, zurück mit der Sterntaste.',
+            offerBack: 'Zurück mit der Sterntaste.',
+            keysBackCall:
+                'Wiederholen mit der 1, weiter mit der 2, zurückrufen mit der 3, löschen mit der 5, zurück mit der Sterntaste.',
+            noAnswer: 'Es hat niemand abgenommen.',
         },
     },
     en: {
@@ -516,6 +535,8 @@ const PHRASES: Record<string, Phrases> = {
         introNamed: '{hello}, {name}, this is ioBroker.',
         greetingNamed: '{name}, what can I do for you?',
         languageUnsupported: 'On the phone I understand only German and English. Goodbye.',
+        noPinSet: 'Control is not allowed without a PIN. Goodbye.',
+        noPinMailbox: 'The answering machine is not available without a PIN.',
         voicemailGreeting:
             'Hello, nobody can take your call right now. Please leave a message with your name and number after the tone.',
         voicemailThanks: 'Thank you for your message. Goodbye.',
@@ -541,6 +562,11 @@ const PHRASES: Record<string, Phrases> = {
             noMoreOld: 'Those were all messages.',
             offerOld: 'For the old messages press 1.',
             offerAgent: 'For the assistant press 9, or just hang up.',
+            keysBack: 'Press 1 to repeat, 2 for the next one, 5 to delete, the star key to go back.',
+            offerBack: 'To go back press the star key.',
+            keysBackCall:
+                'Press 1 to repeat, 2 for the next one, 3 to call back, 5 to delete, the star key to go back.',
+            noAnswer: 'Nobody answered.',
         },
     },
     ru: {
@@ -562,6 +588,8 @@ const PHRASES: Record<string, Phrases> = {
         introNamed: '{hello}, {name}, это ioBroker.',
         greetingNamed: '{name}, чем могу помочь?',
         languageUnsupported: 'По телефону я понимаю только немецкий и английский. До свидания.',
+        noPinSet: 'Управление без PIN-кода не разрешено. До свидания.',
+        noPinMailbox: 'Автоответчик без PIN-кода недоступен.',
         voicemailGreeting:
             'Здравствуйте, сейчас никто не может ответить. Пожалуйста, оставьте после сигнала сообщение со своим именем и номером телефона.',
         voicemailThanks: 'Спасибо за сообщение. До свидания.',
@@ -587,6 +615,10 @@ const PHRASES: Record<string, Phrases> = {
             noMoreOld: 'Это были все сообщения.',
             offerOld: 'Чтобы прослушать старые, нажмите 1.',
             offerAgent: 'Чтобы перейти к помощнику, нажмите 9, или просто положите трубку.',
+            keysBack: 'Повторить — 1, дальше — 2, удалить — 5, назад — звёздочка.',
+            offerBack: 'Чтобы вернуться, нажмите звёздочку.',
+            keysBackCall: 'Повторить — 1, дальше — 2, перезвонить — 3, удалить — 5, назад — звёздочка.',
+            noAnswer: 'Никто не ответил.',
         },
     },
 };

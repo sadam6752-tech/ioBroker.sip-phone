@@ -50,7 +50,7 @@ function message(id, extra = {}) {
  * Runs the mailbox; press: what is typed when a text or a file starts ({'Message 1': '2', 'file 1': '1'}), each
  * entry once; a function does something else.
  */
-async function run(list, press = {}, language = 'en') {
+async function run(list, press = {}, language = 'en', extra = {}) {
     const call = fakeCall();
     const log = [];
     const warnings = [];
@@ -82,8 +82,9 @@ async function run(list, press = {}, language = 'en') {
             list: async () => list,
             heard: async id => (list = list.map(m => (m.id === id ? { ...m, unread: false } : m))),
             remove: async id => (list = list.filter(m => m.id !== id)),
+            ...(extra.deps || {}),
         },
-        { language, keyMs: 40, menuMs: 60 },
+        { language, keyMs: 40, menuMs: 60, ...extra, deps: undefined },
     );
     return { call, result, log, warnings, list, files: log.filter(l => l.startsWith('file')) };
 }
@@ -153,6 +154,41 @@ describe('Mailbox: listening', function () {
         assert.equal(r.result, 'agent');
         assert.equal(r.list[0].unread, true);
         assert.equal(r.call.hangups, 0);
+    });
+
+    it('started by a script: the star key goes back, 9 means nothing, no goodbye and no hang up', async () => {
+        const r = await run([message('2'), message('1')], { 'file 1': '9', 'file 2': '*' }, 'en', { back: true });
+        assert.equal(r.result, 'back');
+        assert.deepEqual(r.files, ['file 1', 'file 2']);
+        assert.ok(r.log.some(l => l.includes('the star key to go back')));
+        assert.ok(!r.log.some(l => l.includes('assistant')));
+        assert.equal(r.call.hangups, 0);
+        // without a key at the end it goes back to the script too
+        const q = await run([message('1', { unread: false })], {}, 'de', { back: true });
+        assert.equal(q.result, 'back');
+        assert.ok(q.log.some(l => l.includes('Zurück mit der Sterntaste.')));
+        assert.ok(!q.log.some(l => l.includes('Wiederhören')));
+        assert.equal(q.call.hangups, 0);
+    });
+
+    it('started by a script: 3 calls the caller back, then the next message', async () => {
+        const called = [];
+        const r = await run([message('2', { number: '0171' }), message('1')], { 'file 1': '3' }, 'en', {
+            back: true,
+            deps: {
+                canCall: n => n === '01701',
+                callBack: async n => {
+                    called.push(n);
+                    return 'no-answer';
+                },
+            },
+        });
+        assert.deepEqual(called, ['01701']);
+        assert.ok(r.log.includes('Nobody answered.'));
+        assert.deepEqual(r.files, ['file 1', 'file 2']);
+        assert.equal(r.list.find(m => m.id === '1').unread, false);
+        // the second caller may not be called back: no key 3 and no hint for it
+        assert.ok(!r.log.some(l => l.includes('3 to call back') && r.log.indexOf(l) > r.log.indexOf('file 2')));
     });
 
     it('hanging up in the middle: the message stays new, no warning', async () => {

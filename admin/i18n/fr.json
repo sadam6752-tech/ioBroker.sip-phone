@@ -55,6 +55,7 @@
     "Reject": "Refuser",
     "Language": "Langue",
     "Greeting (empty = built in)": "Salutation (vide = intégrée)",
+    "Script (for \"A script decides\")": "Script (pour « Un script décide »)",
     "Number without a rule": "Numéro sans règle",
     "Conversation": "Conversation téléphonique",
     "AI agent": "Agent IA",
@@ -152,11 +153,14 @@
     "Authentication name": "Nom d'authentification",
     "Only if the provider names one; empty = user name": "Uniquement si le fournisseur en indique un ; vide = nom d'utilisateur",
     "Transport": "Transport",
-    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net); the audio is not encrypted yet": "TLS chiffre SIP et la connexion (port 5061, p. ex. secure.dus.net) ; l'audio n'est pas encore chiffré",
+    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net)": "TLS chiffre SIP et la connexion (port 5061, p. ex. secure.dus.net)",
     "UDP (FRITZ!Box, most providers)": "UDP (FRITZ!Box, la plupart des fournisseurs)",
     "TLS (encrypted)": "TLS (chiffré)",
     "Encrypt the audio (SRTP)": "Chiffrer l'audio (SRTP)",
     "On: calls without encrypted audio are refused; only with the transport TLS, its keys travel in SIP": "Activé : les appels sans audio chiffré sont refusés ; uniquement avec le transport TLS, ses clés passent dans SIP",
     "Off (encrypted only when the caller offers it)": "Désactivé (chiffré seulement si l'appelant le propose)",
-    "On": "Activé"
+    "On": "Activé",
+    "A script decides (Blockly)": "Un script décide (Blockly)",
+    "Active": "Actif",
+    "Automatic": "Automatique"
 }

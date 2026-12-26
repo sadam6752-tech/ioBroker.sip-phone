@@ -47,6 +47,8 @@ export class RtpSession extends EventEmitter {
     private ts = crypto.randomBytes(4).readUInt32BE(0);
     private marker = true;
     private readonly queue: Queued[] = [];
+    /** Live audio of another call (a transfer): sent when nothing else is queued */
+    private live: Int16Array = new Int16Array(0);
     private readonly dtmfOut: Array<{ digit: string; sent: number }> = [];
     private timer: unknown = null;
     private started = 0;
@@ -140,6 +142,11 @@ export class RtpSession extends EventEmitter {
         }
         const pcm = new Int16Array(FRAME);
         const cur = this.queue[0];
+        if (!cur && this.live.length) {
+            const n = Math.min(FRAME, this.live.length);
+            pcm.set(this.live.subarray(0, n));
+            this.live = this.live.subarray(n);
+        }
         if (cur) {
             const n = Math.min(FRAME, cur.pcm.length - cur.pos);
             pcm.set(cur.pcm.subarray(cur.pos, cur.pos + n));
@@ -208,6 +215,21 @@ export class RtpSession extends EventEmitter {
         return new Promise((resolve, reject) => {
             this.queue.push({ pcm, pos: 0, resolve, reject });
         });
+    }
+
+    /**
+     * Live audio of another call (a transfer): at most 200 ms are buffered, older samples are dropped so the delay
+     * stays short when the two streams drift apart.
+     */
+    feed(pcm: Int16Array): void {
+        if (this.closed) {
+            return;
+        }
+        const joined = new Int16Array(this.live.length + pcm.length);
+        joined.set(this.live);
+        joined.set(pcm, this.live.length);
+        const max = FRAME * 10;
+        this.live = joined.length > max ? joined.subarray(joined.length - max) : joined;
     }
 
     /** Drops what is still queued (the caller pressed a digit during the message). */

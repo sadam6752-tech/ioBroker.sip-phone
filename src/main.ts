@@ -14,8 +14,11 @@ import {
     type AskRequest,
     type AudioRequest,
     type CallRequest,
-    type Contact,
+    type IncomingEvent,
     type IncomingRule,
+    type MailboxCallBack,
+    type MailboxResult,
+    type RouteRequest,
     type TalkContext,
 } from './lib/phone';
 import { runDialog, type AgentAnswer, type DialogDeps } from './lib/dialog';
@@ -53,6 +56,7 @@ import {
 import { cleanNumber } from './lib/policy';
 import { TtsCache } from './lib/tts-cache';
 import { askPin, keepPinForAgent, LOCK_PER_NUMBER, LOCK_TOTAL, PIN_TRIES, PinGuard, pinOf } from './lib/pin';
+import { contactsOf, rulesOf } from './lib/rules';
 import { concat, encodeMp3WithFfmpeg, RATE, silence } from './lib/audio/pcm';
 import {
     addMessage,
@@ -193,6 +197,10 @@ class SipPhone extends utils.Adapter {
                 version: this.version,
                 talk: (call, rule, context) => this.talk(call, rule, timers, context),
                 voicemail: (call, rule) => this.voicemail(call, rule, timers),
+                mailbox:
+                    this.config.voicemailListen === false
+                        ? undefined
+                        : (call, rule, callBack) => this.scriptMailbox(call, rule, timers, callBack),
                 stt: this.transcriber(),
             });
             this.phone = phone;
@@ -214,6 +222,7 @@ class SipPhone extends utils.Adapter {
             }
             phone.on('status', (s: StatusEvent) => void this.background(this.onStatus(s)));
             phone.on('call', (call: Call) => void this.background(this.onCall(call)));
+            phone.on('incoming', (ev: IncomingEvent) => void this.background(this.onIncoming(ev)));
             phone.on('history', h => void this.background(this.setState('history.lastCalls', JSON.stringify(h), true)));
             await this.subscribeStatesAsync('call.*');
             await this.subscribeStatesAsync('voicemail.*');
@@ -387,6 +396,14 @@ class SipPhone extends utils.Adapter {
         }
         // an outgoing call has greeted the person already: the PIN prompt goes without "hello, this is ioBroker"
         const prompt = context ? phrasesFor(language).pinOnly : undefined;
+        if (rule.fromScript && rule.pin !== false && pinOf(this.config.agentPin) === '') {
+            // a script may hand any caller over: without a PIN anybody could control ioBroker
+            this.log.warn(
+                `Call with ${call.number || 'anonymous'}: a script handed it to the agent, but no agent PIN is set (tab Incoming calls)`,
+            );
+            await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language, timers);
+            return;
+        }
         if (rule.pin !== false && !(await this.pinPassed(call, language, timers, prompt))) {
             return;
         }
@@ -512,8 +529,68 @@ class SipPhone extends utils.Adapter {
         return messagesOf((await this.getStateAsync('voicemail.messages'))?.val).filter(m => m.unread).length;
     }
 
+    /**
+     * A script lets the caller listen to the answering machine: with the PIN unless switched off, the star key
+     * leads back to the script.
+     */
+    private async scriptMailbox(
+        call: Call,
+        rule: IncomingRule,
+        timers: Timers,
+        callBack: MailboxCallBack | null,
+    ): Promise<MailboxResult> {
+        const contact = this.phone?.contactOf(call.number);
+        const language = (rule.language || contact?.language || this.systemLanguage || 'en').trim().toLowerCase();
+        if (rule.pin !== false) {
+            if (pinOf(this.config.agentPin) === '') {
+                // the messages are private: without a PIN anybody who calls could hear them
+                this.log.warn(
+                    `Call with ${call.number || 'anonymous'}: a script wants to play the answering machine with the PIN, but no agent PIN is set (tab Incoming calls)`,
+                );
+                try {
+                    const pcm = await this.loadAudio({ text: phrasesFor(language).noPinMailbox, language });
+                    if (call.state === 'connected') {
+                        await call.rtp?.play(concat(pcm, silence(200)));
+                    }
+                } catch (e) {
+                    this.log.debug(`Call with ${call.number}: ${(e as Error).message}`);
+                }
+                return 'noPin';
+            }
+            if (!(await this.pinPassed(call, language, timers, phrasesFor(language).pinOnly))) {
+                return 'ended';
+            }
+        }
+        return (await this.mailbox(call, language, timers, true, callBack)) === 'back' ? 'back' : 'ended';
+    }
+
+    /**
+     * A call for the scripts: named in call.incoming. When the rule chose a script that is missing or stopped, the
+     * default action applies at once instead of after the wait.
+     */
+    private async onIncoming(ev: IncomingEvent): Promise<void> {
+        if (ev.script) {
+            const obj = await this.getForeignObjectAsync(ev.script).catch(() => null);
+            const problem = !obj || obj.type !== 'script' ? 'does not exist' : !obj.common?.enabled ? 'is stopped' : '';
+            if (problem) {
+                this.log.warn(
+                    `Call from ${ev.number || 'anonymous'}: the script ${ev.script} of the rule ${problem}, default action instead`,
+                );
+                this.phone?.noScript(ev.id);
+                return;
+            }
+        }
+        await this.setState('call.incoming', JSON.stringify({ ...ev, adapter: this.namespace }), true);
+    }
+
     /** The caller listens to the messages of the answering machine. */
-    private mailbox(call: Call, language: string, timers: Timers): Promise<'agent' | 'ended'> {
+    private mailbox(
+        call: Call,
+        language: string,
+        timers: Timers,
+        back = false,
+        callBack: MailboxCallBack | null = null,
+    ): Promise<'agent' | 'ended' | 'back'> {
         this.log.info(`Call with ${call.number || 'anonymous'}: listens to the answering machine`);
         return runMailbox(
             call,
@@ -529,8 +606,10 @@ class SipPhone extends utils.Adapter {
                         removed: [],
                     })),
                 remove: id => this.changeMessages(list => removeMessages(list, id)),
+                canCall: callBack ? number => callBack.canCall(number) : undefined,
+                callBack: callBack ? number => callBack.call(number) : undefined,
             },
-            { language },
+            { language, back },
         );
     }
 
@@ -1316,10 +1395,10 @@ class SipPhone extends utils.Adapter {
         // checked field by field in the phone: numbers are cleaned, unknown fields ignored
         const m = (obj.message && typeof obj.message === 'object' ? obj.message : {}) as Record<string, unknown>;
         if (
-            (obj.command === 'call' || obj.command === 'ask') &&
+            ['call', 'ask', 'route'].includes(obj.command) &&
             keepPinForAgent(m, obj.from, String(this.config.agentInstance || 'pi-agent.0'))
         ) {
-            this.log.warn(`${obj.from} asked to call without the agent PIN: the PIN is asked anyway`);
+            this.log.warn(`${obj.from} asked for ${obj.command} without the agent PIN: the PIN is asked anyway`);
         }
         if (obj.command === 'help') {
             answer(helpAnswer());
@@ -1350,6 +1429,7 @@ class SipPhone extends utils.Adapter {
             'ask',
             'say',
             'sendDtmf',
+            'route',
             'hangup',
             'getCalls',
             'getStatus',
@@ -1381,6 +1461,8 @@ class SipPhone extends utils.Adapter {
                 return answer(await phone.say(m));
             case 'sendDtmf':
                 return answer(await phone.sendDtmf(m as { digits: string; call?: string }));
+            case 'route':
+                return answer(await phone.route(m as unknown as RouteRequest));
             case 'hangup':
                 return answer(await phone.hangup(m));
             case 'getCalls':
@@ -1523,40 +1605,6 @@ function voicemailInstructions(language: string): string {
         'When you have the message, or the caller does not want to leave one, thank them, say goodbye and end that ' +
         'answer with [[HANGUP]].'
     );
-}
-
-/**
- * The rows of the table "Incoming calls" that make sense.
- */
-function rulesOf(rows: unknown): IncomingRule[] {
-    if (!Array.isArray(rows)) {
-        return [];
-    }
-    const actions = ['agent', 'ignore', 'reject', 'voicemail'];
-    return (rows as Array<Record<string, unknown>>)
-        .filter(r => r && typeof r.number === 'string' && r.number.trim() && actions.includes(String(r.action)))
-        .map(r => ({
-            number: String(r.number).trim(),
-            action: r.action as IncomingRule['action'],
-            language: typeof r.language === 'string' ? r.language.trim() : '',
-            greeting: typeof r.greeting === 'string' ? r.greeting.trim() : '',
-            pin: r.pin !== false,
-        }));
-}
-
-/** The table "Contacts": rows with a name and a number */
-function contactsOf(rows: unknown): Contact[] {
-    if (!Array.isArray(rows)) {
-        return [];
-    }
-    return (rows as Array<Record<string, unknown>>)
-        .filter(r => r && typeof r.name === 'string' && r.name.trim() && cleanNumber(r.number))
-        .map(r => ({
-            name: String(r.name).trim(),
-            number: cleanNumber(r.number),
-            language: typeof r.language === 'string' ? r.language.trim().toLowerCase() : '',
-            confirm: r.confirm !== false,
-        }));
 }
 
 /**

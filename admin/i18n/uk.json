@@ -55,6 +55,7 @@
     "Reject": "Відхилити",
     "Language": "Мова",
     "Greeting (empty = built in)": "Привітання (порожньо = вбудоване)",
+    "Script (for \"A script decides\")": "Скрипт (для «Вирішує скрипт»)",
     "Number without a rule": "Номер без правила",
     "Conversation": "Розмова",
     "AI agent": "ШІ-агент",
@@ -152,11 +153,14 @@
     "Authentication name": "Ім'я для автентифікації",
     "Only if the provider names one; empty = user name": "Лише якщо провайдер його вказує; порожньо = ім'я користувача",
     "Transport": "Транспорт",
-    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net); the audio is not encrypted yet": "TLS шифрує SIP і вхід (порт 5061, напр. secure.dus.net); звук поки не шифрується",
+    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net)": "TLS шифрує SIP і вхід (порт 5061, напр. secure.dus.net)",
     "UDP (FRITZ!Box, most providers)": "UDP (FRITZ!Box, більшість провайдерів)",
     "TLS (encrypted)": "TLS (зашифровано)",
     "Encrypt the audio (SRTP)": "Шифрувати звук (SRTP)",
     "On: calls without encrypted audio are refused; only with the transport TLS, its keys travel in SIP": "Увімк.: дзвінки без зашифрованого звуку відхиляються; лише з транспортом TLS, ключі передаються в SIP",
     "Off (encrypted only when the caller offers it)": "Вимк. (шифрується, лише якщо абонент пропонує)",
-    "On": "Увімк."
+    "On": "Увімк.",
+    "A script decides (Blockly)": "Вирішує скрипт (Blockly)",
+    "Active": "Активно",
+    "Automatic": "Автоматично"
 }

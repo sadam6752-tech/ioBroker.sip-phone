@@ -631,6 +631,31 @@
             "native": {}
         },
         {
+            "_id": "call.incoming",
+            "type": "state",
+            "common": {
+                "name": {
+                    "en": "Incoming call for the scripts",
+                    "de": "Eingehender Anruf für die Skripte",
+                    "ru": "Входящий звонок для скриптов",
+                    "pt": "Chamada recebida para os scripts",
+                    "nl": "Inkomende oproep voor de scripts",
+                    "fr": "Appel entrant pour les scripts",
+                    "it": "Chiamata in arrivo per gli script",
+                    "es": "Llamada entrante para los scripts",
+                    "pl": "Połączenie przychodzące dla skryptów",
+                    "uk": "Вхідний дзвінок для скриптів",
+                    "zh-cn": "交给脚本的来电"
+                },
+                "type": "string",
+                "role": "json",
+                "read": true,
+                "write": false,
+                "def": ""
+            },
+            "native": {}
+        },
+        {
             "_id": "call.answer",
             "type": "state",
             "common": {

@@ -1,7 +1,9 @@
 'use strict';
 
 /*
- * Blockly blocks of ioBroker.sip-phone: call, call and ask for a key, send keys, hang up, and the result of a call.
+ * Blockly blocks of ioBroker.sip-phone in their own category "Phone": call, call and ask for a key, send keys, hang up,
+ * the result of a call, and the routing of incoming calls (voice menus): when a call comes in, answer, play, ask for a
+ * key, put through, agent, answering machine, end. The block types are unchanged, so older scripts keep working.
  * Loaded by the javascript adapter from /adapter/sip-phone/blockly.js (io-package.json: common.blockly).
  */
 
@@ -389,6 +391,80 @@ Blockly.Words['sipphone_result_tooltip'] = {
 };
 Blockly.Words['sipphone_help'] = { en: 'https://github.com/sadam6752-tech/ioBroker.sip-phone#commands-sendto' };
 
+Blockly.Words['SipPhone'] = {
+    en: 'Phone',
+    de: 'Telefon',
+    ru: 'Телефон',
+    pt: 'Telefone',
+    nl: 'Telefoon',
+    fr: 'Téléphone',
+    it: 'Telefono',
+    es: 'Teléfono',
+    pl: 'Telefon',
+    uk: 'Телефон',
+    'zh-cn': '电话',
+};
+Blockly.Words['sipphone_label_out'] = { en: 'Calls', de: 'Anrufen' };
+Blockly.Words['sipphone_label_in'] = {
+    en: 'Incoming calls (rule action "A script decides")',
+    de: 'Eingehende Anrufe (Regel „Ein Skript entscheidet“)',
+};
+Blockly.Words['sipphone_on_incoming'] = { en: 'when a call comes in at', de: 'bei eingehendem Anruf an' };
+Blockly.Words['sipphone_on_incoming_tooltip'] = {
+    en: 'Runs for every incoming call that a rule with the action "A script decides" hands to the scripts. Without a command within 3 s the default action of the settings applies. Menus can be functions that call each other.',
+    de: 'Läuft bei jedem eingehenden Anruf, den eine Regel mit der Aktion „Ein Skript entscheidet“ an die Skripte gibt. Kommt in 3 s kein Befehl, gilt die Standardaktion der Einstellungen. Menüs können Funktionen sein, die sich gegenseitig aufrufen.',
+};
+Blockly.Words['sipphone_caller'] = { en: 'caller', de: 'Anrufer' };
+Blockly.Words['sipphone_caller_number'] = { en: 'number', de: 'Nummer' };
+Blockly.Words['sipphone_caller_name'] = { en: 'name', de: 'Name' };
+Blockly.Words['sipphone_answer'] = { en: 'answer the call', de: 'Anruf abheben' };
+Blockly.Words['sipphone_play'] = { en: 'say', de: 'sagen' };
+Blockly.Words['sipphone_play_text'] = { en: 'text', de: 'Text' };
+Blockly.Words['sipphone_play_file'] = { en: 'file', de: 'Datei' };
+Blockly.Words['sipphone_play_stop'] = { en: 'a key interrupts', de: 'Taste unterbricht' };
+Blockly.Words['sipphone_digit'] = { en: 'key pressed, wait at most', de: 'gedrückte Taste, höchstens warten' };
+Blockly.Words['sipphone_seconds'] = { en: 's', de: 's' };
+Blockly.Words['sipphone_digit_tooltip'] = {
+    en: 'The key the caller pressed (also during the last message), or an empty text when none came in time.',
+    de: 'Die Taste, die der Anrufer gedrückt hat (auch schon während der letzten Ansage), oder ein leerer Text, wenn keine kam.',
+};
+Blockly.Words['sipphone_transfer'] = { en: 'put through to', de: 'durchstellen an' };
+Blockly.Words['sipphone_transfer_ring'] = { en: 'ring at most', de: 'höchstens klingeln' };
+Blockly.Words['sipphone_transfer_tooltip'] = {
+    en: 'Calls the number (it must be in the allow list or the contacts), plays the ringing tone to the caller and joins both calls. True when it was answered (after the conversation), false when nobody answered.',
+    de: 'Ruft die Nummer an (sie muss in der Liste der erlaubten Nummern oder in den Kontakten stehen), spielt dem Anrufer das Freizeichen vor und verbindet beide Gespräche. Wahr, wenn abgenommen wurde (nach dem Gespräch), falsch, wenn niemand abnahm.',
+};
+Blockly.Words['sipphone_agent'] = { en: 'hand over to the agent', de: 'an den Agenten übergeben' };
+Blockly.Words['sipphone_agent_pin'] = { en: 'ask for the PIN', de: 'PIN abfragen' };
+Blockly.Words['sipphone_voicemail'] = { en: 'answering machine, greeting', de: 'Anrufbeantworter, Ansage' };
+Blockly.Words['sipphone_mailbox'] = { en: 'listen to the answering machine', de: 'Anrufbeantworter abhören' };
+Blockly.Words['sipphone_mailbox_tooltip'] = {
+    en: 'Plays the new messages with caller and time: 1 repeats, 2 the next one, 3 calls the caller back, 5 deletes, the star key goes back to the script. Calling back "all numbers" needs the PIN. With the PIN, nothing is played while no agent PIN is set.',
+    de: 'Spielt die neuen Nachrichten mit Anrufer und Uhrzeit ab: 1 wiederholt, 2 die nächste, 3 ruft den Anrufer zurück, 5 löscht, die Sterntaste führt zurück ins Skript. Rückruf an „alle Nummern“ nur mit PIN. Mit PIN wird nichts abgespielt, solange keine Agenten-PIN gesetzt ist.',
+};
+Blockly.Words['sipphone_mailbox_call'] = { en: 'call back', de: 'Rückruf' };
+Blockly.Words['sipphone_mailbox_call_allowed'] = { en: 'allowed numbers', de: 'erlaubte Nummern' };
+Blockly.Words['sipphone_mailbox_call_all'] = { en: 'all numbers', de: 'alle Nummern' };
+Blockly.Words['sipphone_mailbox_call_off'] = { en: 'off', de: 'aus' };
+Blockly.Words['sipphone_end'] = { en: 'end the call:', de: 'Anruf beenden:' };
+Blockly.Words['sipphone_end_hangup'] = { en: 'hang up', de: 'auflegen' };
+Blockly.Words['sipphone_end_reject'] = { en: 'reject', de: 'ablehnen' };
+Blockly.Words['sipphone_end_busy'] = { en: 'busy', de: 'besetzt' };
+Blockly.Words['sipphone_end_others'] = { en: 'leave to the other phones', de: 'an andere Telefone' };
+Blockly.Words['sipphone_route_tooltip'] = {
+    en: 'Only inside "when a call comes in" or a function called from it.',
+    de: 'Nur innerhalb von „bei eingehendem Anruf“ oder einer Funktion, die von dort aufgerufen wird.',
+};
+
+// --- the category "Phone" -------------------------------------------------------------------------------------------
+
+Blockly.SipPhone = Blockly.SipPhone || { HUE: 180, blocks: {} };
+Blockly.CustomBlocks = Blockly.CustomBlocks || [];
+if (Blockly.CustomBlocks.indexOf('SipPhone') === -1) {
+    Blockly.CustomBlocks.push('SipPhone');
+}
+Blockly.SipPhone.blocks['sipphone_label_out'] = `<label text="${Blockly.Translate('sipphone_label_out')}"></label>`;
+
 // --- helpers --------------------------------------------------------------------------------------------------------
 
 /** The variable that holds the answer of the adapter inside "when done" */
@@ -435,7 +511,7 @@ function sipphoneShadow(name, text) {
 
 // --- call -----------------------------------------------------------------------------------------------------------
 
-Blockly.Sendto.blocks['sipphone_call'] =
+Blockly.SipPhone.blocks['sipphone_call'] =
     '<block type="sipphone_call">' +
     '<field name="INSTANCE">.0</field>' +
     '<field name="REPEAT">1</field>' +
@@ -455,7 +531,7 @@ Blockly.Blocks['sipphone_call'] = {
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
-        this.setColour(Blockly.Sendto.HUE);
+        this.setColour(Blockly.SipPhone.HUE);
         this.setTooltip(Blockly.Translate('sipphone_call_tooltip'));
         this.setHelpUrl(Blockly.Translate('sipphone_help'));
     },
@@ -480,7 +556,7 @@ Blockly.JavaScript['sipphone_call'] = function (block) {
 
 // --- ask ------------------------------------------------------------------------------------------------------------
 
-Blockly.Sendto.blocks['sipphone_ask'] =
+Blockly.SipPhone.blocks['sipphone_ask'] =
     '<block type="sipphone_ask">' +
     '<field name="INSTANCE">.0</field>' +
     '<field name="REPEAT">3</field>' +
@@ -509,7 +585,7 @@ Blockly.Blocks['sipphone_ask'] = {
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
-        this.setColour(Blockly.Sendto.HUE);
+        this.setColour(Blockly.SipPhone.HUE);
         this.setTooltip(Blockly.Translate('sipphone_ask_tooltip'));
         this.setHelpUrl(Blockly.Translate('sipphone_help'));
     },
@@ -543,7 +619,7 @@ Blockly.JavaScript['sipphone_ask'] = function (block) {
 
 // --- send keys ------------------------------------------------------------------------------------------------------
 
-Blockly.Sendto.blocks['sipphone_dtmf'] =
+Blockly.SipPhone.blocks['sipphone_dtmf'] =
     '<block type="sipphone_dtmf">' + '<field name="INSTANCE">.0</field>' + sipphoneShadow('DIGITS', '1') + '</block>';
 
 Blockly.Blocks['sipphone_dtmf'] = {
@@ -553,7 +629,7 @@ Blockly.Blocks['sipphone_dtmf'] = {
         this.setInputsInline(true);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
-        this.setColour(Blockly.Sendto.HUE);
+        this.setColour(Blockly.SipPhone.HUE);
         this.setTooltip(Blockly.Translate('sipphone_dtmf_tooltip'));
         this.setHelpUrl(Blockly.Translate('sipphone_help'));
     },
@@ -567,7 +643,7 @@ Blockly.JavaScript['sipphone_dtmf'] = function (block) {
 
 // --- hang up --------------------------------------------------------------------------------------------------------
 
-Blockly.Sendto.blocks['sipphone_hangup'] =
+Blockly.SipPhone.blocks['sipphone_hangup'] =
     '<block type="sipphone_hangup">' + '<field name="INSTANCE">.0</field>' + '</block>';
 
 Blockly.Blocks['sipphone_hangup'] = {
@@ -575,7 +651,7 @@ Blockly.Blocks['sipphone_hangup'] = {
         sipphoneHeader(this, 'sipphone_hangup');
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
-        this.setColour(Blockly.Sendto.HUE);
+        this.setColour(Blockly.SipPhone.HUE);
         this.setTooltip(Blockly.Translate('sipphone_hangup_tooltip'));
         this.setHelpUrl(Blockly.Translate('sipphone_help'));
     },
@@ -588,7 +664,7 @@ Blockly.JavaScript['sipphone_hangup'] = function (block) {
 
 // --- result ---------------------------------------------------------------------------------------------------------
 
-Blockly.Sendto.blocks['sipphone_result'] =
+Blockly.SipPhone.blocks['sipphone_result'] =
     '<block type="sipphone_result">' + '<field name="ATTR">answer</field>' + '</block>';
 
 Blockly.Blocks['sipphone_result'] = {
@@ -599,7 +675,7 @@ Blockly.Blocks['sipphone_result'] = {
             .appendField(new Blockly.FieldDropdown(attrs.map(a => [Blockly.Translate(`sipphone_r_${a}`), a])), 'ATTR');
         this.setInputsInline(true);
         this.setOutput(true);
-        this.setColour(Blockly.Sendto.HUE);
+        this.setColour(Blockly.SipPhone.HUE);
         this.setTooltip(Blockly.Translate('sipphone_result_tooltip'));
         this.setHelpUrl(Blockly.Translate('sipphone_help'));
     },
@@ -614,4 +690,251 @@ Blockly.JavaScript['sipphone_result'] = function (block) {
         `(typeof ${SIPPHONE_RESULT} === 'object' && ${SIPPHONE_RESULT} !== null ? ${SIPPHONE_RESULT}.${attr} : undefined)`,
         order,
     ];
+};
+
+// --- incoming calls: routing --------------------------------------------------------------------------------------
+
+Blockly.SipPhone.blocks['sipphone_label_in'] = `<label text="${Blockly.Translate('sipphone_label_in')}"></label>`;
+
+/** The script-wide call and the command helper: functions (menus) called from the trigger use them too */
+function sipphoneDefinitions() {
+    const js = sipphoneJs();
+    const code =
+        'var sipCall = null;\n' +
+        'function sipRoute(msg, ms) {\n' +
+        "    if (!sipCall) { return Promise.resolve({ error: 'no call' }); }\n" +
+        "    return new Promise(resolve => sendTo(sipCall.adapter, 'route', Object.assign({ call: sipCall.id }, msg), { timeout: ms || 3600000 }, res => resolve(res || {})));\n" +
+        '}\n';
+    if (js.definitions_) {
+        js.definitions_['sipphone_route'] = code;
+        return '';
+    }
+    return code;
+}
+
+Blockly.SipPhone.blocks['sipphone_on_incoming'] =
+    '<block type="sipphone_on_incoming"><field name="INSTANCE">.0</field></block>';
+
+Blockly.Blocks['sipphone_on_incoming'] = {
+    init: function () {
+        this.appendDummyInput('NAME')
+            .appendField(`📞 ${Blockly.Translate('sipphone_on_incoming')}`)
+            .appendField(new Blockly.FieldDropdown(sipphoneInstances()), 'INSTANCE');
+        this.appendStatementInput('STATEMENT');
+        this.setInputsInline(false);
+        this.setColour(Blockly.SipPhone.HUE);
+        this.setTooltip(Blockly.Translate('sipphone_on_incoming_tooltip'));
+        this.setHelpUrl(Blockly.Translate('sipphone_help'));
+    },
+};
+
+Blockly.JavaScript['sipphone_on_incoming'] = function (block) {
+    const instance = block.getFieldValue('INSTANCE');
+    const statement = sipphoneJs().statementToCode(block, 'STATEMENT');
+    return (
+        sipphoneDefinitions() +
+        `on({ id: 'sip-phone${instance}.call.incoming', change: 'any', ack: true }, async (obj) => {\n` +
+        '    let c;\n' +
+        "    try { c = JSON.parse(obj.state.val || '{}'); } catch (e) { return; }\n" +
+        '    if (!c.id) { return; }\n' +
+        '    // the rule of the instance may name the script that gets the call\n' +
+        '    if (c.script && c.script !== scriptName) { return; }\n' +
+        '    sipCall = c;\n' +
+        `${statement}});\n`
+    );
+};
+
+Blockly.SipPhone.blocks['sipphone_caller'] = '<block type="sipphone_caller"><field name="FIELD">number</field></block>';
+
+Blockly.Blocks['sipphone_caller'] = {
+    init: function () {
+        this.appendDummyInput()
+            .appendField(Blockly.Translate('sipphone_caller'))
+            .appendField(
+                new Blockly.FieldDropdown([
+                    [Blockly.Translate('sipphone_caller_number'), 'number'],
+                    [Blockly.Translate('sipphone_caller_name'), 'name'],
+                ]),
+                'FIELD',
+            );
+        this.setOutput(true, 'String');
+        this.setColour(Blockly.SipPhone.HUE);
+        this.setTooltip(Blockly.Translate('sipphone_route_tooltip'));
+    },
+};
+
+Blockly.JavaScript['sipphone_caller'] = function (block) {
+    const field = block.getFieldValue('FIELD') === 'name' ? 'name' : 'number';
+    sipphoneDefinitions();
+    return [`(sipCall ? String(sipCall.${field} || '') : '')`, 0];
+};
+
+/** A statement block of the routing without fields */
+function sipphoneRouteBlock(type, word, build, tooltip) {
+    Blockly.Blocks[type] = {
+        init: function () {
+            const input = this.appendDummyInput().appendField(Blockly.Translate(word));
+            if (build) {
+                build(this, input);
+            }
+            this.setInputsInline(true);
+            this.setPreviousStatement(true, null);
+            this.setNextStatement(true, null);
+            this.setColour(Blockly.SipPhone.HUE);
+            this.setTooltip(Blockly.Translate(tooltip || 'sipphone_route_tooltip'));
+        },
+    };
+}
+
+Blockly.SipPhone.blocks['sipphone_answer'] = '<block type="sipphone_answer"></block>';
+sipphoneRouteBlock('sipphone_answer', 'sipphone_answer');
+Blockly.JavaScript['sipphone_answer'] = function () {
+    sipphoneDefinitions();
+    return "await sipRoute({ action: 'answer' });\n";
+};
+
+Blockly.SipPhone.blocks['sipphone_play'] =
+    '<block type="sipphone_play"><field name="TYPE">text</field><field name="STOP">TRUE</field>' +
+    sipphoneShadow('TEXT', 'Press 1 for the time, 2 for the weather.') +
+    '</block>';
+Blockly.Blocks['sipphone_play'] = {
+    init: function () {
+        this.appendValueInput('TEXT')
+            .appendField(Blockly.Translate('sipphone_play'))
+            .appendField(
+                new Blockly.FieldDropdown([
+                    [Blockly.Translate('sipphone_play_text'), 'text'],
+                    [Blockly.Translate('sipphone_play_file'), 'file'],
+                ]),
+                'TYPE',
+            );
+        this.appendDummyInput()
+            .appendField(Blockly.Translate('sipphone_play_stop'))
+            .appendField(new Blockly.FieldCheckbox('TRUE'), 'STOP');
+        this.setInputsInline(true);
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(Blockly.SipPhone.HUE);
+        this.setTooltip(Blockly.Translate('sipphone_route_tooltip'));
+    },
+};
+Blockly.JavaScript['sipphone_play'] = function (block) {
+    sipphoneDefinitions();
+    const key = block.getFieldValue('TYPE') === 'file' ? 'file' : 'text';
+    const text = sipphoneValue(block, 'TEXT', "''");
+    const stop = block.getFieldValue('STOP') === 'TRUE';
+    return `await sipRoute({ action: 'play', ${key}: String(${text}), stopOnDigit: ${stop} });\n`;
+};
+
+Blockly.SipPhone.blocks['sipphone_digit'] = '<block type="sipphone_digit"><field name="SEC">10</field></block>';
+Blockly.Blocks['sipphone_digit'] = {
+    init: function () {
+        this.appendDummyInput()
+            .appendField(Blockly.Translate('sipphone_digit'))
+            .appendField(new Blockly.FieldNumber(10, 1, 300, 1), 'SEC')
+            .appendField(Blockly.Translate('sipphone_seconds'));
+        this.setOutput(true, 'String');
+        this.setColour(Blockly.SipPhone.HUE);
+        this.setTooltip(Blockly.Translate('sipphone_digit_tooltip'));
+    },
+};
+Blockly.JavaScript['sipphone_digit'] = function (block) {
+    sipphoneDefinitions();
+    const sec = parseInt(block.getFieldValue('SEC'), 10) || 10;
+    return [`((await sipRoute({ action: 'digit', timeoutSec: ${sec} }, ${(sec + 10) * 1000})).digit || '')`, 0];
+};
+
+Blockly.SipPhone.blocks['sipphone_transfer'] =
+    '<block type="sipphone_transfer"><field name="SEC">30</field>' + sipphoneShadow('TO', '0123456789') + '</block>';
+Blockly.Blocks['sipphone_transfer'] = {
+    init: function () {
+        this.appendValueInput('TO').appendField(Blockly.Translate('sipphone_transfer'));
+        this.appendDummyInput()
+            .appendField(Blockly.Translate('sipphone_transfer_ring'))
+            .appendField(new Blockly.FieldNumber(30, 5, 120, 1), 'SEC')
+            .appendField(Blockly.Translate('sipphone_seconds'));
+        this.setInputsInline(true);
+        this.setOutput(true, 'Boolean');
+        this.setColour(Blockly.SipPhone.HUE);
+        this.setTooltip(Blockly.Translate('sipphone_transfer_tooltip'));
+    },
+};
+Blockly.JavaScript['sipphone_transfer'] = function (block) {
+    sipphoneDefinitions();
+    const to = sipphoneValue(block, 'TO', "''");
+    const sec = parseInt(block.getFieldValue('SEC'), 10) || 30;
+    return [`((await sipRoute({ action: 'transfer', to: String(${to}), ringSec: ${sec} })).answered === true)`, 0];
+};
+
+Blockly.SipPhone.blocks['sipphone_agent'] = '<block type="sipphone_agent"><field name="PIN">TRUE</field></block>';
+sipphoneRouteBlock('sipphone_agent', 'sipphone_agent', function (block, input) {
+    input.appendField(Blockly.Translate('sipphone_agent_pin')).appendField(new Blockly.FieldCheckbox('TRUE'), 'PIN');
+});
+Blockly.JavaScript['sipphone_agent'] = function (block) {
+    sipphoneDefinitions();
+    return `await sipRoute({ action: 'agent', pin: ${block.getFieldValue('PIN') === 'TRUE'} });\n`;
+};
+
+Blockly.SipPhone.blocks['sipphone_mailbox'] =
+    '<block type="sipphone_mailbox"><field name="PIN">TRUE</field><field name="CALL">allowed</field></block>';
+sipphoneRouteBlock(
+    'sipphone_mailbox',
+    'sipphone_mailbox',
+    function (block, input) {
+        input
+            .appendField(Blockly.Translate('sipphone_agent_pin'))
+            .appendField(new Blockly.FieldCheckbox('TRUE'), 'PIN')
+            .appendField(Blockly.Translate('sipphone_mailbox_call'))
+            .appendField(
+                new Blockly.FieldDropdown([
+                    [Blockly.Translate('sipphone_mailbox_call_allowed'), 'allowed'],
+                    [Blockly.Translate('sipphone_mailbox_call_all'), 'all'],
+                    [Blockly.Translate('sipphone_mailbox_call_off'), 'off'],
+                ]),
+                'CALL',
+            );
+    },
+    'sipphone_mailbox_tooltip',
+);
+Blockly.JavaScript['sipphone_mailbox'] = function (block) {
+    sipphoneDefinitions();
+    const call = ['allowed', 'all', 'off'].includes(block.getFieldValue('CALL'))
+        ? block.getFieldValue('CALL')
+        : 'allowed';
+    return `await sipRoute({ action: 'mailbox', pin: ${block.getFieldValue('PIN') === 'TRUE'}, callBack: '${call}' });\n`;
+};
+
+Blockly.SipPhone.blocks['sipphone_voicemail'] =
+    '<block type="sipphone_voicemail">' + sipphoneShadow('TEXT', '') + '</block>';
+Blockly.Blocks['sipphone_voicemail'] = {
+    init: function () {
+        this.appendValueInput('TEXT').appendField(Blockly.Translate('sipphone_voicemail'));
+        this.setInputsInline(true);
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(Blockly.SipPhone.HUE);
+        this.setTooltip(Blockly.Translate('sipphone_route_tooltip'));
+    },
+};
+Blockly.JavaScript['sipphone_voicemail'] = function (block) {
+    sipphoneDefinitions();
+    const text = sipphoneValue(block, 'TEXT', "''");
+    return `await sipRoute({ action: 'voicemail', text: String(${text}) });\n`;
+};
+
+Blockly.SipPhone.blocks['sipphone_end'] = '<block type="sipphone_end"><field name="HOW">hangup</field></block>';
+sipphoneRouteBlock('sipphone_end', 'sipphone_end', function (block, input) {
+    input.appendField(
+        new Blockly.FieldDropdown([
+            [Blockly.Translate('sipphone_end_hangup'), 'hangup'],
+            [Blockly.Translate('sipphone_end_reject'), 'reject'],
+            [Blockly.Translate('sipphone_end_busy'), 'busy'],
+            [Blockly.Translate('sipphone_end_others'), 'others'],
+        ]),
+        'HOW',
+    );
+});
+Blockly.JavaScript['sipphone_end'] = function (block) {
+    sipphoneDefinitions();
+    return `await sipRoute({ action: 'end', how: '${block.getFieldValue('HOW')}' });\n`;
 };

@@ -63,10 +63,17 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
     let reg;
     let phone;
     let talks;
+    let mailboxes;
 
     beforeEach(async () => {
         talks = [];
-        reg = await startRegistrar({ user: 'iobroker', password: 'secret' });
+        mailboxes = [];
+        reg = await startRegistrar({
+            user: 'iobroker',
+            password: 'secret',
+            callee: number =>
+                number === '**620' ? { ringMs: 300, hangupAfterMs: 1500 } : number === '**621' ? { ringMs: 5000 } : {},
+        });
         phone = new Phone({
             config: {
                 registrar: '127.0.0.1',
@@ -89,12 +96,26 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
                 incomingRules: [
                     { number: '**611', action: 'agent', language: 'de' },
                     { number: '**612', action: 'reject' },
+                    { number: '**614', action: 'script' },
+                    { number: '**615', action: 'script', script: 'script.js.Telefon.Menu' },
                 ],
                 incomingDefault: 'ignore',
             },
             timers,
             log,
             audio: { load: async () => tone(440, 300) },
+            mailbox: async (call, rule, callBack) => {
+                mailboxes.push(rule);
+                if (rule.language === 'callback') {
+                    // **620 answers and hangs up by itself; **699 is in the allow list, 110 is an emergency number
+                    const allowed = [callBack.canCall('**699'), callBack.canCall('110'), callBack.canCall('**620')];
+                    const result = await callBack.call('**620');
+                    mailboxes.push({ allowed, result, state: call.state });
+                    return 'back';
+                }
+                await call.rtp.play(tone(440, 600)); // the caller presses keys meanwhile
+                return rule.language === 'nopin' ? 'noPin' : 'back';
+            },
             talk: async (call, rule) => {
                 talks.push({ call, rule });
                 await call.rtp.play(tone(440, 400));
@@ -199,5 +220,137 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
         assert.ok(phone.current, 'the call goes on');
         reg.byeCall(c);
         await waitFor(() => phone.current === null);
+    });
+
+    describe('routed by a script (rule action "script")', () => {
+        let incoming;
+        beforeEach(() => {
+            incoming = [];
+            phone.on('incoming', ev => incoming.push(ev));
+        });
+
+        it('names the call, a script answers, plays, takes a key and hangs up', async () => {
+            const c = reg.callPhone({ from: '"Oma" <sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            assert.equal(incoming[0].number, '**614');
+            assert.equal(incoming[0].name, 'Oma');
+            assert.ok(c.statuses.includes('180 INVITE'));
+            assert.deepEqual(await phone.route({ call: incoming[0].id, action: 'answer' }), { ok: true });
+            await waitFor(() => c.statuses.includes('200 INVITE'));
+            assert.deepEqual(await phone.route({ action: 'play', text: 'Menu' }), { ok: true });
+            const asked = phone.route({ action: 'digit', timeoutSec: 5 });
+            await sleep(200);
+            reg.keyCall(c, '2');
+            assert.deepEqual(await asked, { ok: true, digit: '2' });
+            // no key in time: empty
+            assert.deepEqual(await phone.route({ action: 'digit', timeoutSec: 1 }), { ok: true, digit: '' });
+            assert.deepEqual(await phone.route({ action: 'end' }), { ok: true });
+            await waitFor(() => reg.state.byes === 1);
+            await waitFor(() => phone.history.length === 1);
+            assert.equal(phone.history[0].label, 'script');
+            assert.equal((await phone.route({ action: 'answer' })).reason, 'NOT_FOUND');
+        });
+
+        it('a key pressed during the message is kept for the next question', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            await phone.route({ action: 'answer' });
+            await waitFor(() => c.statuses.includes('200 INVITE'));
+            setTimeout(() => reg.keyCall(c, '7'), 100);
+            await phone.route({ action: 'play', text: 'long' });
+            assert.deepEqual(await phone.route({ action: 'digit', timeoutSec: 1 }), { ok: true, digit: '7' });
+            await phone.route({ action: 'end' });
+        });
+
+        it('without a script the default action applies after 3 s', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            await sleep(1000);
+            assert.equal(c.statuses.filter(s => !s.startsWith('1')).length, 0, 'still ringing');
+            await waitFor(() => c.statuses.includes('480 INVITE'), 4000);
+        });
+
+        it('names the script of the rule; without it the default action applies at once', async () => {
+            const c = reg.callPhone({ from: '<sip:**615@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            assert.equal(incoming[0].script, 'script.js.Telefon.Menu');
+            const t = Date.now();
+            phone.noScript(incoming[0].id);
+            await waitFor(() => c.statuses.includes('480 INVITE'), 1000);
+            assert.ok(Date.now() - t < 1000, 'not after the 3 s wait');
+            // a rule without a script: any script
+            reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 2);
+            assert.equal(incoming[1].script, '');
+            await phone.route({ action: 'end', how: 'busy' });
+        });
+
+        it('a ringing call can be rejected as busy', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            await phone.route({ action: 'end', how: 'busy' });
+            await waitFor(() => c.statuses.includes('486 INVITE'));
+        });
+
+        it('lets the caller listen to the answering machine and goes on with the script', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            setTimeout(() => reg.keyCall(c, '2'), 700);
+            assert.deepEqual(await phone.route({ action: 'mailbox' }), { ok: true });
+            assert.equal(mailboxes.length, 1);
+            assert.equal(mailboxes[0].pin, true);
+            assert.equal(mailboxes[0].fromScript, true);
+            // the keys of the answering machine are no answer to the next question
+            assert.deepEqual(await phone.route({ action: 'digit', timeoutSec: 1 }), { ok: true, digit: '' });
+            assert.equal((await phone.route({ action: 'mailbox', pin: false, language: 'nopin' })).reason, 'NO_PIN');
+            assert.equal(mailboxes[1].pin, false);
+            await phone.route({ action: 'end' });
+        });
+
+        it('the answering machine calls back, the caller stays on the line', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            assert.deepEqual(await phone.route({ action: 'mailbox', language: 'callback' }), { ok: true });
+            assert.deepEqual(mailboxes[1], { allowed: [true, false, true], result: 'answered', state: 'connected' });
+            await phone.route({ action: 'end' });
+        });
+
+        it('puts the caller through and joins both calls until one hangs up', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            const res = await phone.route({ action: 'transfer', to: '**620', ringSec: 10 });
+            assert.equal(res.ok, true);
+            assert.equal(res.answered, true);
+            assert.equal(reg.state.invites.at(-1).number, '**620');
+            assert.ok(c.statuses.includes('200 INVITE'), 'the caller was answered for the ringing tone');
+            await waitFor(() => phone.current === null);
+            assert.ok(reg.state.byes >= 1, 'the caller was hung up when the other side hung up');
+            assert.ok(phone.history.some(h => h.label === 'transfer' && h.number === '**620'));
+        });
+
+        it('putting through counts for the calls per hour', async () => {
+            reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            while (phone.limit.take()) {
+                // uses up the calls of this hour
+            }
+            const res = await phone.route({ action: 'transfer', to: '**620' });
+            assert.equal(res.reason, 'NOT_ALLOWED');
+            assert.equal(reg.state.invites.length, 0);
+            assert.equal(phone.current.state, 'connected', 'the menu goes on');
+            await phone.route({ action: 'end' });
+        });
+
+        it('putting through: a number outside the allow list is refused, nobody answering is reported', async () => {
+            const c = reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            assert.equal((await phone.route({ action: 'transfer', to: '0301234' })).reason, 'NOT_ALLOWED');
+            const res = await phone.route({ action: 'transfer', to: '**621', ringSec: 5 });
+            assert.equal(res.answered, false);
+            assert.equal(reg.state.cancels, 1);
+            await phone.route({ action: 'end' });
+            await waitFor(() => phone.current === null);
+            assert.ok(c.statuses.includes('200 INVITE'));
+        });
     });
 });

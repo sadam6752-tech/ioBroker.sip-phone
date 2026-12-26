@@ -90,6 +90,7 @@ export const COMMANDS: HelpCommand[] = [
     { command: 'ask', write: true },
     { command: 'say', write: true },
     { command: 'sendDtmf', write: true },
+    { command: 'route', write: true },
     { command: 'hangup', write: true, standard: 'phone.hangup' },
     { command: 'getCalls', write: false, standard: 'phone.getCalls' },
     { command: 'getStatus', write: false },

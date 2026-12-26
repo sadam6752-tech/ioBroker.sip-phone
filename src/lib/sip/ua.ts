@@ -129,6 +129,9 @@ export class SipUA extends EventEmitter {
     targetPort = 5060;
     /** Addresses SIP is accepted from: the registrar, and with DNS SRV every server of the domain */
     private allowedIps = new Set<string>();
+    /** When the servers were looked up last, and whether the next attempt has to look them up again */
+    private lookedUpAt = 0;
+    private lookupDue = false;
     /** Addresses whose SIP was ignored, logged once each */
     private readonly droppedIps = new Set<string>();
     /** Shortest registration time the registrar accepts (423 Interval Too Brief) */
@@ -204,13 +207,16 @@ export class SipUA extends EventEmitter {
      */
     async resolveTarget(): Promise<void> {
         const name = this.opts.registrar || this.opts.domain;
-        this.allowedIps = new Set();
+        const allowed = new Set<string>();
+        let target = '';
         // the default port of SIP over TLS is 5061; 5060 in the settings is the default of UDP
-        this.targetPort = this.reliable && this.opts.registrarPort === 5060 ? 5061 : this.opts.registrarPort;
-        this.tlsServername = isIPv4(name) ? '' : name;
+        let port = this.reliable && this.opts.registrarPort === 5060 ? 5061 : this.opts.registrarPort;
+        let servername = name;
         if (isIPv4(name)) {
             this.registrarIp = name;
-            this.allowedIps.add(name);
+            this.targetPort = port;
+            this.tlsServername = '';
+            this.allowedIps = new Set([name]);
             return;
         }
         let srv = await dns.resolveSrv(`${this.reliable ? '_sips._tcp' : '_sip._udp'}.${name}`).catch(() => []);
@@ -221,24 +227,57 @@ export class SipUA extends EventEmitter {
         for (const r of srv) {
             const ips = await dns.resolve4(r.name).catch(() => [] as string[]);
             for (const ip of ips) {
-                this.allowedIps.add(ip);
+                allowed.add(ip);
             }
-            if (!this.registrarIp && ips.length) {
-                this.registrarIp = ips[0];
-                this.targetPort = r.port;
+            if (!target && ips.length) {
+                target = ips[0];
+                port = r.port;
                 // the certificate carries the name of the server the record points to
-                this.tlsServername = r.name.replace(/\.$/, '');
+                servername = r.name.replace(/\.$/, '');
             }
         }
-        if (!this.registrarIp) {
-            const found = await dns.lookup(name, { family: 4 });
-            this.registrarIp = found.address;
-            this.allowedIps.add(found.address);
+        if (!target) {
+            target = (await dns.lookup(name, { family: 4 })).address;
+            allowed.add(target);
         }
-        await this.addDomainServers(name);
+        await this.addDomainServers(name, allowed);
+        // only now: when the lookup fails the phone keeps the servers it knows
+        this.registrarIp = target;
+        this.targetPort = port;
+        this.tlsServername = servername;
+        this.allowedIps = allowed;
+        this.lookedUpAt = Date.now();
         this.log.debug(
             `SIP servers of ${name}: ${[...this.allowedIps].join(', ')}, using ${this.registrarIp}:${this.targetPort}`,
         );
+    }
+
+    /**
+     * Looks the servers up again before a registration: after a failed one (the provider may have moved to another
+     * address), and once an hour. While the registration works its server stays, only new ones are accepted as well.
+     */
+    private async refreshTarget(): Promise<void> {
+        const failed = this.lookupDue;
+        if (isIPv4(this.opts.registrar || this.opts.domain) || (!failed && Date.now() - this.lookedUpAt < 3_600_000)) {
+            return;
+        }
+        const before = { ip: this.registrarIp, port: this.targetPort, name: this.tlsServername };
+        try {
+            await this.resolveTarget();
+        } catch (e) {
+            this.log.debug(`SIP servers not found: ${(e as Error).message}`);
+            return;
+        }
+        if (!failed) {
+            this.registrarIp = before.ip;
+            this.targetPort = before.port;
+            this.tlsServername = before.name;
+            this.allowedIps.add(before.ip);
+        } else if (this.registrarIp !== before.ip || this.targetPort !== before.port) {
+            this.log.info(
+                `The SIP server moved from ${before.ip}:${before.port} to ${this.registrarIp}:${this.targetPort}`,
+            );
+        }
     }
 
     /**
@@ -246,7 +285,7 @@ export class SipUA extends EventEmitter {
      * INVITE from proxy.dus.net, ACK from dus.net): the servers of the SIP domain (DNS SRV and its address) are
      * accepted as well.
      */
-    private async addDomainServers(name: string): Promise<void> {
+    private async addDomainServers(name: string, allowed: Set<string>): Promise<void> {
         const domain = this.opts.domain;
         if (!domain || domain === name || isIPv4(domain)) {
             return;
@@ -255,7 +294,7 @@ export class SipUA extends EventEmitter {
         const hosts = [domain, ...srv.map(r => r.name)];
         for (const host of hosts) {
             for (const ip of await dns.resolve4(host).catch(() => [] as string[])) {
-                this.allowedIps.add(ip);
+                allowed.add(ip);
             }
         }
     }
@@ -277,7 +316,6 @@ export class SipUA extends EventEmitter {
      */
     async start(): Promise<void> {
         this.stopped = false;
-        this.registrarIp = '';
         await this.resolveTarget();
         this.localIp = this.opts.localAddress || (await this.routeAddress(this.registrarIp));
         if (this.reliable) {
@@ -388,6 +426,7 @@ export class SipUA extends EventEmitter {
             return;
         }
         this.registered = false;
+        this.lookupDue = true;
         this.log.info('The TLS connection to the SIP server was closed, connecting again');
         this.setStatus('registering', 'connection closed');
         this.timers.clearTimeout(this.refreshTimer);
@@ -488,6 +527,12 @@ export class SipUA extends EventEmitter {
             return;
         }
         try {
+            if (!firstRun) {
+                await this.refreshTarget();
+                if (this.stopped) {
+                    return;
+                }
+            }
             if (this.reliable && !this.tlsSocket) {
                 await this.connectTls();
             }
@@ -530,6 +575,7 @@ export class SipUA extends EventEmitter {
                     this.registeredSince = Date.now();
                 }
                 this.registered = true;
+                this.lookupDue = false;
                 this.retryDelay = 5000;
                 this.setStatus('registered');
                 const refresh = Math.max(20, Math.floor(this.grantedExpires * 0.6)) * 1000;
@@ -553,6 +599,13 @@ export class SipUA extends EventEmitter {
             }
             const message = (e as Error).message;
             this.registered = false;
+            this.lookupDue = true;
+            if (this.tlsSocket) {
+                // a dead connection would swallow the next attempt too: open a new one
+                const old = this.tlsSocket;
+                this.tlsSocket = null;
+                old.destroy();
+            }
             this.setStatus(/timeout/i.test(message) ? 'unreachable' : 'failed', message);
             this.log.warn(`Registration failed (${message}), next attempt in ${Math.round(this.retryDelay / 1000)} s`);
             this.refreshTimer = this.timers.setTimeout(() => this.again(), this.retryDelay);

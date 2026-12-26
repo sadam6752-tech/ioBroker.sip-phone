@@ -55,6 +55,7 @@
     "Reject": "拒绝",
     "Language": "语言",
     "Greeting (empty = built in)": "问候语（留空 = 内置）",
+    "Script (for \"A script decides\")": "脚本（用于“由脚本决定”）",
     "Number without a rule": "无规则的号码",
     "Conversation": "对话",
     "AI agent": "AI 智能体",
@@ -152,11 +153,14 @@
     "Authentication name": "认证名称",
     "Only if the provider names one; empty = user name": "仅当服务商提供时填写；留空 = 用户名",
     "Transport": "传输方式",
-    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net); the audio is not encrypted yet": "TLS 加密 SIP 和登录（端口 5061，例如 secure.dus.net）；音频尚未加密",
+    "TLS encrypts SIP and the login (port 5061, e.g. secure.dus.net)": "TLS 加密 SIP 和登录（端口 5061，例如 secure.dus.net）",
     "UDP (FRITZ!Box, most providers)": "UDP（FRITZ!Box，大多数运营商）",
     "TLS (encrypted)": "TLS（加密）",
     "Encrypt the audio (SRTP)": "加密音频 (SRTP)",
     "On: calls without encrypted audio are refused; only with the transport TLS, its keys travel in SIP": "开启：拒绝未加密音频的通话；仅适用于 TLS 传输，密钥在 SIP 中传送",
     "Off (encrypted only when the caller offers it)": "关闭（仅在呼叫方提供时加密）",
-    "On": "开启"
+    "On": "开启",
+    "A script decides (Blockly)": "由脚本决定 (Blockly)",
+    "Active": "启用",
+    "Automatic": "自动"
 }

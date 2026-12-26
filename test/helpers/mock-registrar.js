@@ -112,7 +112,10 @@ async function startRegistrar(opts) {
                         method: 'ACK',
                         uri: call.contact || call.uri,
                         headers: [
-                            ['Via', `SIP/2.0/UDP 127.0.0.1:${port};branch=${res.status < 300 ? sip.newBranch() : call.branch}`],
+                            [
+                                'Via',
+                                `SIP/2.0/UDP 127.0.0.1:${port};branch=${res.status < 300 ? sip.newBranch() : call.branch}`,
+                            ],
                             ['From', call.from],
                             ['To', call.to],
                             ['Call-ID', call.callId],
@@ -325,6 +328,24 @@ async function startRegistrar(opts) {
                         ['Call-ID', call.callId],
                         ['CSeq', '1 CANCEL'],
                     ],
+                }),
+                phone,
+            ),
+        /** The caller presses a key (SIP INFO in the dialog) */
+        keyCall: (call, digit) =>
+            send(
+                sip.build({
+                    method: 'INFO',
+                    uri: call.contact,
+                    headers: [
+                        ['Via', `SIP/2.0/UDP 127.0.0.1:${port};branch=${sip.newBranch()}`],
+                        ['From', call.from],
+                        ['To', call.to],
+                        ['Call-ID', call.callId],
+                        ['CSeq', `${(call.infoSeq = (call.infoSeq || 1) + 1)} INFO`],
+                        ['Content-Type', 'application/dtmf-relay'],
+                    ],
+                    body: `Signal=${digit}\r\nDuration=100\r\n`,
                 }),
                 phone,
             ),

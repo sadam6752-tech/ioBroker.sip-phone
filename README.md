@@ -58,9 +58,9 @@ authentication) and:
 |                | Pause after answering, Pause before the confirmation                  | Milliseconds before the first words of an outgoing call (default 600) and between the key press and the confirmation of `ask` (default 0), so that the phone is at the ear                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 |                | Test call                                                             | Calls a number and speaks a text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Outgoing calls | Allowed numbers                                                       | One pattern per line, `*` = any digits (`**6*`, `0171*`). Empty = only internal numbers `**…`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-|                | Contacts                                                              | Name, number, language and "Confirm before the agent" per person: `to` takes the name, the numbers are allowed, `call` with `agent: true` asks "1 to talk, 2 to decline" first when the box is ticked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+|                | Contacts                                                              | Name, number, language and "Confirm before the agent" per person: `to` takes the name, the numbers are allowed, `call` with `agent: true` asks "1 to talk, 2 to decline" first when the box is ticked. **Active** switches a row off: the name is unknown then and the number needs the allow list; **Language** Automatic = the language of the system                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 |                | Ring time, Longest call, Calls per hour                               | Limits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Incoming calls | Rules                                                                 | Per caller number (pattern as in the allow list, `*` alone = every caller): **talk with the agent**, **leave to the other phones** (the adapter answers "not now", the other phones keep ringing) or **reject**; language and greeting of the conversation. The first matching row wins                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Incoming calls | Rules                                                                 | Per caller number (pattern as in the allow list, `*` alone = every caller): **talk with the agent**, **leave to the other phones** (the adapter answers "not now", the other phones keep ringing) or **reject**; language and greeting of the conversation. The first matching row wins. **Active** switches a row off without deleting it; **Language** Automatic = the language of the contact, else of the system                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 |                | Agent PIN                                                             | 4 to 12 digits the caller types on the keypad (end with `#` or wait 4 s, `*` starts again) before the agent answers, because a caller number can be faked. Every rule asks for it unless its column **PIN** is off. Three tries per call; 5 wrong PINs of one number or 10 of all callers within an hour lock further PIN calls for that hour. Empty = no PIN (the log warns at start)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 |                | Number without a rule                                                 | Leave to the other phones (default) or reject                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Conversation   | Conversation partner                                                  | **AI agent** (ioBroker.pi-agent, default) or **device commands without AI** (ioBroker.smart-text2command, German and English), see [below](#commands-without-ai-smart-text2command)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -74,17 +74,18 @@ authentication) and:
 
 ## Commands (`sendTo`)
 
-| Command       | Message                                                                                                                                                                                 | Answer                                                                                                    |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `call`        | `{to, text?, file?, voice?, repeat?, ringSec?, startDelayMs?, wait?, agent?, confirm?, agentPin?, agentGreeting?}`                                                                      | `{ok, call, number, result, seconds, agent?}`; after 15 s `{ok, pending: true, call}` unless `wait: true` |
-| `ask`         | `{to, text \| file, answers?, repeat?, timeoutSec?, ringSec?, startDelayMs?, confirmText?, confirmDelayMs?, speech?, language?, agent?, agentPin?, agentGreeting?}`; `to` may be a list | `{answer, label, text?, number, call, attempts, agent?}` or `{error, reason: 'NO_ANSWER', attempts}`      |
-| `say`         | `{text \| file, call?}`                                                                                                                                                                 | `{ok}` when spoken                                                                                        |
-| `sendDtmf`    | `{digits, call?}`                                                                                                                                                                       | `{ok}`                                                                                                    |
-| `hangup`      | `{call?}`                                                                                                                                                                               | `{ok}`                                                                                                    |
-| `getCalls`    | `{}`                                                                                                                                                                                    | `{calls: [...]}`                                                                                          |
-| `getStatus`   | `{}`                                                                                                                                                                                    | `{registered, status, …}`                                                                                 |
-| `getContacts` | `{}`                                                                                                                                                                                    | `{contacts: [{name, language?}]}` (without the numbers)                                                   |
-| `help`        | `{}`                                                                                                                                                                                    | `{help, commands}`                                                                                        |
+| Command       | Message                                                                                                                                                                                                                       | Answer                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `call`        | `{to, text?, file?, voice?, repeat?, ringSec?, startDelayMs?, wait?, agent?, confirm?, agentPin?, agentGreeting?}`                                                                                                            | `{ok, call, number, result, seconds, agent?}`; after 15 s `{ok, pending: true, call}` unless `wait: true` |
+| `ask`         | `{to, text \| file, answers?, repeat?, timeoutSec?, ringSec?, startDelayMs?, confirmText?, confirmDelayMs?, speech?, language?, agent?, agentPin?, agentGreeting?}`; `to` may be a list                                       | `{answer, label, text?, number, call, attempts, agent?}` or `{error, reason: 'NO_ANSWER', attempts}`      |
+| `say`         | `{text \| file, call?}`                                                                                                                                                                                                       | `{ok}` when spoken                                                                                        |
+| `sendDtmf`    | `{digits, call?}`                                                                                                                                                                                                             | `{ok}`                                                                                                    |
+| `route`       | `{call?, action: 'answer' \| 'play' \| 'digit' \| 'transfer' \| 'agent' \| 'voicemail' \| 'mailbox' \| 'end', text?, file?, stopOnDigit?, timeoutSec?, to?, ringSec?, pin?, callBack?, how?}` — for a call of `call.incoming` | `{ok}`; `digit`: `{ok, digit}`; `transfer`: `{ok, answered, result}`                                      |
+| `hangup`      | `{call?}`                                                                                                                                                                                                                     | `{ok}`                                                                                                    |
+| `getCalls`    | `{}`                                                                                                                                                                                                                          | `{calls: [...]}`                                                                                          |
+| `getStatus`   | `{}`                                                                                                                                                                                                                          | `{registered, status, …}`                                                                                 |
+| `getContacts` | `{}`                                                                                                                                                                                                                          | `{contacts: [{name, language?}]}` (without the numbers)                                                   |
+| `help`        | `{}`                                                                                                                                                                                                                          | `{help, commands}`                                                                                        |
 
 `result` is one of `answered`, `confirmed`, `busy`, `no-answer`, `rejected`, `cancelled`, `missed` (an incoming
 caller hung up before), `failed`. Errors are
@@ -243,7 +244,8 @@ asks for none; without an agent PIN in the settings key 3 is not offered.
 
 ## Blockly
 
-The category **SendTo** of the Blockly editor has blocks for the phone:
+The blocks of the phone have their own category **Phone** in the Blockly editor (scripts made with the older blocks
+from the category SendTo keep working):
 
 - **call** — number or contact, text, how often it is spoken. Blocks under "when done" run after the end of the call.
 - **call and ask for a key** — numbers or contacts one after the other (separated by commas), text, answers like
@@ -252,6 +254,59 @@ The category **SendTo** of the Blockly editor has blocks for the phone:
 - **send keys** and **hang up** for the running call.
 - **call result** — inside "when done": the pressed key, its answer, the result (`answered`, `busy` …), number,
   duration, heard text, attempts, or the error and its reason (`NO_ANSWER` when nobody confirmed).
+
+### Voice menus: incoming calls routed by a script
+
+A rule of the incoming calls with the action **A script decides (Blockly)** hands the call to the scripts: it rings,
+the state `call.incoming` names it (`{id, number, name, time, script, adapter}`), and a script decides with the
+command `route`. When no script takes it within 3 s, the default action of the settings applies, so no call is lost
+while the scripts are stopped. A connected call without commands for 60 s is hung up.
+
+The column **Script** of the rule chooses the script that gets the call (object browser, folder `script.js`): only the
+trigger of that script reacts, so the settings show which script answers which callers, and several scripts can use
+the same instance for different callers. When the chosen script is deleted or stopped, a warning is logged and the
+default action applies at once. Without a script, every script with the trigger of the instance reacts.
+
+The blocks of the part "Incoming calls" of the category Phone:
+
+- **when a call comes in at** — the trigger, with the instance.
+- **answer the call**, **say** a text or a file, **key pressed, wait at most … s** (the key, or an empty text).
+  Each message is followed by a short pause (0.8 s). A key pressed during a message ends it, and the remaining
+  messages of the menu are skipped until the next **key pressed** reads the key (switch off "a key interrupts" to say a
+  message in any case). Write numbers as words ("press two"): a text to speech engine reads "the 3." as "the third".
+- **put through to** — the phone calls the number (it must be in the allow list or the contacts), the caller hears the ringing
+  tone, and when it is answered both calls are joined until one side hangs up. True when it was answered. Such a call
+  counts for the calls per hour of the settings.
+- **hand over to the agent** (with or without the PIN), **answering machine** with an own greeting. With the PIN
+  the call is refused while no agent PIN is set on the tab Incoming calls.
+- **listen to the answering machine** (with or without the PIN): the new messages with caller and time, 1 repeats,
+  2 the next one, 3 calls the caller back, 5 deletes, at the end 1 for the old messages; the star key goes back to the
+  script, which goes on after the block. With the PIN nothing is played while no agent PIN is set (the command answers
+  `NO_PIN`).
+- **Call back** (key 3) puts the caller through to the number of the message, like **put through to**; when that side
+  hangs up, the messages go on. It calls the allowed numbers and the contacts, **all numbers** (never emergency
+  numbers) only together with the PIN, or **off**.
+- **end the call**: hang up, reject, busy, or leave to the other phones.
+- **caller** — number or name.
+
+Menus are functions of Blockly: a submenu returns to the main menu when its function ends, so "press 1 for the main
+menu" needs no extra blocks. Example of a main menu as a function that repeats until the caller hangs up:
+
+```
+when a call comes in at sip-phone.0
+    answer the call
+    say "Welcome"
+    call main menu
+    end the call: hang up
+
+to main menu
+    repeat while true
+        say "For the time press 1, for the weather 2, to hang up the star key"
+        set key to (key pressed, wait at most 10 s)
+        if key = 1:  say "It is " + time
+        else if key = 2:  call weather menu        ← returns here at its end
+        else:  break out of the loop
+```
 
 ## States
 
@@ -263,6 +318,7 @@ The category **SendTo** of the Blockly editor has blocks for the phone:
 | `call.direction`                                                                        | `out` or `in`                                                                           |
 | `call.number`, `call.name`, `call.id`, `call.startedAt`, `call.duration`, `call.result` | The current or last call                                                                |
 | `call.dtmf`                                                                             | Digits received in the current call                                                     |
+| `call.incoming`                                                                         | A call handed to the scripts (rule action "A script decides"), JSON                     |
 | `call.heard`, `call.answer`                                                             | In a conversation: the last words of the caller and the last answer of the agent        |
 | `call.dial` (writable)                                                                  | Write a number to call it; a text written to `call.say` shortly before is spoken        |
 | `call.say`, `call.play` (writable)                                                      | Text or audio URL: spoken into the running call, or remembered for the next `call.dial` |
@@ -286,7 +342,8 @@ Instead of the FRITZ!Box the adapter can register directly at an online SIP prov
 account. The registrar may then stay empty: the servers are found through DNS SRV (`_sip._udp.<domain>`), and SIP from
 each of them is accepted, as well as from the servers of the SIP domain when a registrar (proxy) is entered. The
 route set of the provider (Record-Route) is kept for ACK, BYE and INFO. The shortest registration time the provider asks for (423 Interval Too Brief) is used.
-At the start and the stop only this phone signs off; the other devices of the account stay registered.
+When the registration fails, the servers are looked up again, so a new address of the provider is found without a
+restart. At the start and the stop only this phone signs off; the other devices of the account stay registered.
 
 | Provider                    | Registrar       | SIP domain         | User name               | Password                            |
 | --------------------------- | --------------- | ------------------ | ----------------------- | ----------------------------------- |
@@ -324,6 +381,8 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 
 - (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net
 - (@ipod86) Encryption: SIP over TLS and the audio over SRTP; tested with dus.net
+- (@ipod86) Voice menus: incoming calls routed by a script, putting through, listening to the answering machine; own Blockly category Phone
+- (@sadam6752-tech) Rules for incoming calls and contacts can be switched off with a checkbox, the language is chosen from a list
 
 ### 0.1.9 (2026-12-24)
 

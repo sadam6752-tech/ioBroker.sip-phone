@@ -403,6 +403,10 @@ describe('agent PIN', () => {
         const fromAgent = { to: 'Alex', agent: true, agentPin: false };
         assert.equal(keepPinForAgent(fromAgent, 'system.adapter.pi-agent.0', 'pi-agent.0'), true);
         assert.equal('agentPin' in fromAgent, false);
+        const route = { action: 'mailbox', pin: false };
+        assert.equal(keepPinForAgent(route, 'system.adapter.pi-agent.0', 'pi-agent.0'), true);
+        assert.equal('pin' in route, false);
+        assert.equal(keepPinForAgent({ pin: false }, 'system.adapter.javascript.0', 'pi-agent.0'), false);
         const fromScript = { to: 'Alex', agent: true, agentPin: false };
         assert.equal(keepPinForAgent(fromScript, 'system.adapter.javascript.0', 'pi-agent.0'), false);
         assert.equal(fromScript.agentPin, false);
