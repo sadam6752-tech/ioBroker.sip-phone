@@ -1,5 +1,11 @@
 # Older changes
 
+### 0.1.6 (2026-12-23)
+
+- (@sadam6752-tech) Two pauses can be set: after the person answers and between the key press and the confirmation of `ask` (tab Audio, or `startDelayMs` and `confirmDelayMs` per call)
+- (@sadam6752-tech) `ask` with speech accepts a key that is pressed before the message starts
+- (@sadam6752-tech) README: `ask` also takes a `file`
+
 ### 0.1.5 (2026-12-19)
 
 - (@sadam6752-tech) Speech recognition per language in the table "Voices per language": e.g. Canary of ioBroker.voice for Russian, Whisper for German; the language of the call chooses

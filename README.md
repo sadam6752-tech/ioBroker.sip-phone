@@ -61,7 +61,7 @@ authentication) and:
 |                | Contacts                                                              | Name, number, language and "Confirm before the agent" per person: `to` takes the name, the numbers are allowed, `call` with `agent: true` asks "1 to talk, 2 to decline" first when the box is ticked. **Active** switches a row off: the name is unknown then and the number needs the allow list; **Language** Automatic = the language of the system                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 |                | Ring time, Longest call, Calls per hour                               | Limits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Incoming calls | Rules                                                                 | Per caller number (pattern as in the allow list, `*` alone = every caller): **talk with the agent**, **leave to the other phones** (the adapter answers "not now", the other phones keep ringing) or **reject**; language and greeting of the conversation. The first matching row wins. **Active** switches a row off without deleting it; **Language** Automatic = the language of the contact, else of the system                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|                | Agent PIN                                                             | 4 to 12 digits the caller types on the keypad (end with `#` or wait 4 s, `*` starts again) before the agent answers, because a caller number can be faked. Every rule asks for it unless its column **PIN** is off. Three tries per call; 5 wrong PINs of one number or 10 of all callers within an hour lock further PIN calls for that hour. Empty = no PIN (the log warns at start)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+|                | Agent PIN                                                             | 4 to 12 digits the caller types on the keypad (end with `#` or wait 4 s, `*` starts again) before the agent answers or a script gets the call, because a caller number can be faked. Every rule asks for it unless its column **PIN** is off. Three tries per call; 5 wrong PINs of one number or 10 of all callers within an hour lock further PIN calls for that hour. Empty = no PIN (the log warns at start): the agent answers without it, a rule with a script and **PIN** refuses the call                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 |                | Number without a rule                                                 | Leave to the other phones (default) or reject                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Conversation   | Conversation partner                                                  | **AI agent** (ioBroker.pi-agent, default) or **device commands without AI** (ioBroker.smart-text2command, German and English), see [below](#commands-without-ai-smart-text2command)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 |                | AI agent                                                              | The pi-agent instance; each caller number has its own conversation (`phone:<number>`, with the gender of the voice `phone:<number>-female`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -267,6 +267,12 @@ trigger of that script reacts, so the settings show which script answers which c
 the same instance for different callers. When the chosen script is deleted or stopped, a warning is logged and the
 default action applies at once. Without a script, every script with the trigger of the instance reacts.
 
+The column **PIN** of the rule (on by default) protects the whole menu: when the script answers, the caller first types the
+agent PIN, and the first block goes on only after it. A wrong PIN ends the call; the agent and the answering machine do
+not ask again in the same call. Taking a message (**answering machine**) as the first block and ending the call need no
+PIN. For a menu that everybody may use, switch it off — then ask for the PIN in the blocks **hand over to the agent**
+and **listen to the answering machine**.
+
 The blocks of the part "Incoming calls" of the category Phone:
 
 - **when a call comes in at** — the trigger, with the instance.
@@ -306,6 +312,71 @@ to main menu
         if key = 1:  say "It is " + time
         else if key = 2:  call weather menu        ← returns here at its end
         else:  break out of the loop
+```
+
+A complete menu in Blockly (German, by ipod86): the trigger, the main menu, and the submenus for the weather, the
+house and the answering machine:
+
+![Voice menu in Blockly: main menu with submenus for weather, house and answering machine](docs/img/blockly-voice-menu.jpg)
+
+The script that Blockly makes of it, to copy: [docs/examples/voice-menu.js](docs/examples/voice-menu.js).
+
+#### Example: voice menu as a JavaScript script
+
+A shorter menu, written by hand with `sendTo` and the command `route`. Create the script, then choose it in the column
+**Script** of a rule with the action **A script decides (Blockly)**; this rule must stand above a rule `*`. Adapt the
+numbers and the states.
+
+```js
+const PHONE = 'sip-phone.0';
+
+// one step of the call; the answer has `error` when the caller hung up or did not pass the PIN
+const route = msg => new Promise(resolve => sendTo(PHONE, 'route', msg, { timeout: 3600000 }, resolve));
+
+on({ id: `${PHONE}.call.incoming`, change: 'any', ack: true }, async obj => {
+    const incoming = JSON.parse(obj.state.val || '{}');
+    // empty, or a call for another script
+    if (!incoming.id || (incoming.script && incoming.script !== scriptName)) {
+        return;
+    }
+    const call = incoming.id;
+    const say = text => route({ call, action: 'play', language: 'en', text });
+
+    // asks for the PIN first when it is on in the rule
+    if ((await route({ call, action: 'answer' })).error) {
+        return;
+    }
+    await say('Welcome to ioBroker.');
+
+    for (let round = 0; round < 5; round++) {
+        await say('For the time press one. For the temperature outside press two.');
+        await say('To be put through press three. For the assistant press nine. To hang up press the star key.');
+        const { digit, error } = await route({ call, action: 'digit', timeoutSec: 10 });
+        if (error) {
+            return; // the caller hung up
+        }
+        if (digit === '1') {
+            await say(`It is ${formatDate(new Date(), 'hh:mm')}.`);
+        } else if (digit === '2') {
+            const state = await getStateAsync('0_userdata.0.outside.temperature');
+            await say(`It is ${Math.round(state.val)} degrees outside.`);
+        } else if (digit === '3') {
+            // the number must be in the allow list or the contacts
+            const { answered } = await route({ call, action: 'transfer', to: '**611', ringSec: 20 });
+            if (answered) {
+                return; // both calls end together
+            }
+            await say('Nobody answered.');
+        } else if (digit === '9') {
+            await route({ call, action: 'agent' }); // asks for the PIN, unless it was typed in this call already
+            return;
+        } else if (digit === '*') {
+            break;
+        }
+    }
+    await say('Goodbye.');
+    await route({ call, action: 'end' });
+});
 ```
 
 ## States
@@ -377,6 +448,11 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
+### 0.2.1 (2026-12-26)
+
+- (@sadam6752-tech) Voice menus: the column PIN of a rule with a script is no longer ignored, the PIN is asked before the menu; for a menu that everybody may use, switch it off in the rule
+- (@ipod86, @sadam6752-tech) README: a complete voice menu in Blockly and as a script
+
 ### 0.2.0 (2026-12-26)
 
 - (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net
@@ -397,12 +473,6 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 
 - (@ipod86) Speech output through ioBroker.sayit, with its voices to choose from in the settings
 - (@ipod86) Blockly blocks: call, call and ask for a key, send keys, hang up, call result
-
-### 0.1.6 (2026-12-23)
-
-- (@sadam6752-tech) Two pauses can be set: after the person answers and between the key press and the confirmation of `ask` (tab Audio, or `startDelayMs` and `confirmDelayMs` per call)
-- (@sadam6752-tech) `ask` with speech accepts a key that is pressed before the message starts
-- (@sadam6752-tech) README: `ask` also takes a `file`
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

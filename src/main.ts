@@ -201,6 +201,7 @@ class SipPhone extends utils.Adapter {
                     this.config.voicemailListen === false
                         ? undefined
                         : (call, rule, callBack) => this.scriptMailbox(call, rule, timers, callBack),
+                scriptPin: (call, rule) => this.scriptPin(call, rule, timers),
                 stt: this.transcriber(),
             });
             this.phone = phone;
@@ -215,6 +216,13 @@ class SipPhone extends utils.Adapter {
                 this.log.warn(
                     `Calls of ${open.map(r => r.number).join(', ')} reach the agent without a PIN: a caller number ` +
                         'can be faked. Set the agent PIN on the tab Incoming calls.',
+                );
+            }
+            const closed = rulesOf(c.incomingRules).filter(r => r.action === 'script' && r.pin !== false);
+            if (closed.length && pin === '') {
+                this.log.warn(
+                    `Calls of ${closed.map(r => r.number).join(', ')} do not reach the script: the rule asks for the PIN, ` +
+                        'but no agent PIN is set. Set it on the tab Incoming calls, or switch off PIN in the rule.',
                 );
             }
             if (pin === null) {
@@ -404,7 +412,7 @@ class SipPhone extends utils.Adapter {
             await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language, timers);
             return;
         }
-        if (rule.pin !== false && !(await this.pinPassed(call, language, timers, prompt))) {
+        if (rule.pin !== false && !rule.pinPassed && !(await this.pinPassed(call, language, timers, prompt))) {
             return;
         }
         const agent = String(this.config.agentInstance || 'pi-agent.0');
@@ -541,7 +549,7 @@ class SipPhone extends utils.Adapter {
     ): Promise<MailboxResult> {
         const contact = this.phone?.contactOf(call.number);
         const language = (rule.language || contact?.language || this.systemLanguage || 'en').trim().toLowerCase();
-        if (rule.pin !== false) {
+        if (rule.pin !== false && !rule.pinPassed) {
             if (pinOf(this.config.agentPin) === '') {
                 // the messages are private: without a PIN anybody who calls could hear them
                 this.log.warn(
@@ -946,7 +954,7 @@ class SipPhone extends utils.Adapter {
         };
         const who = call.number || 'anonymous';
         if (pin === null) {
-            this.log.error('The agent PIN must have 4 to 12 digits: the call is not let through to the agent');
+            this.log.error('The agent PIN must have 4 to 12 digits: the call is not let through');
             return bye(phrases.failed);
         }
         const locked = this.pinGuard.locked(call.number);
@@ -986,6 +994,20 @@ class SipPhone extends utils.Adapter {
             return bye(phrases.pinLocked);
         }
         return false;
+    }
+
+    /** The PIN of a rule with a script; without a PIN in the settings nobody passes, as the rule asks for one */
+    private async scriptPin(call: Call, rule: IncomingRule, timers: Timers): Promise<boolean> {
+        const contact = this.phone?.contactOf(call.number);
+        const language = (rule.language || contact?.language || this.systemLanguage || 'en').trim().toLowerCase();
+        if (pinOf(this.config.agentPin) === '') {
+            this.log.warn(
+                `Call of ${call.number || 'anonymous'} not handed to the script: the rule asks for the PIN, but no agent PIN is set (tab Incoming calls)`,
+            );
+            await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language, timers);
+            return false;
+        }
+        return this.pinPassed(call, language, timers);
     }
 
     /** The row of a language in the table "Voices per language" */

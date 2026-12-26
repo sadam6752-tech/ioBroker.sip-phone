@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "news": {
+            "0.2.1": {
+                "en": "Voice menus: the PIN of a script rule is asked before the menu; switch it off in the rule for menus open to everybody",
+                "de": "Sprachmenüs: Die PIN einer Skript-Regel wird vor dem Menü abgefragt; für Menüs, die allen offenstehen, in der Regel abschalten",
+                "ru": "Голосовые меню: PIN правила со скриптом спрашивается до меню; для меню, открытых всем, снимите галочку в правиле",
+                "pt": "Menus de voz: o PIN de uma regra de script é pedido antes do menu; desative-o na regra para menus abertos a todos",
+                "nl": "Spraakmenu's: de pincode van een scriptregel wordt vóór het menu gevraagd; schakel die in de regel uit voor menu's die voor iedereen open zijn",
+                "fr": "Menus vocaux : le code PIN d'une règle de script est demandé avant le menu ; désactivez-le dans la règle pour les menus ouverts à tous",
+                "it": "Menu vocali: il PIN di una regola di script viene chiesto prima del menu; disattivarlo nella regola per i menu aperti a tutti",
+                "es": "Menús de voz: el PIN de una regla de script se pide antes del menú; desactívelo en la regla para menús abiertos a todos",
+                "pl": "Menu głosowe: PIN reguły skryptu jest wymagany przed menu; dla menu dostępnych dla wszystkich wyłącz go w regule",
+                "uk": "Голосові меню: PIN правила зі скриптом запитується перед меню; для меню, відкритих для всіх, вимкніть його в правилі",
+                "zh-cn": "语音菜单：脚本规则的 PIN 会在进入菜单前询问；对所有人开放的菜单请在规则中关闭"
+            },
             "0.2.0": {
                 "en": "Voice menus by script or Blockly, putting through; direct SIP providers, TLS and SRTP (opt-in); rules and contacts can be switched off; thanks to ipod86",
                 "de": "Sprachmenüs per Skript oder Blockly, Weiterverbinden; direkte SIP-Anbieter, TLS und SRTP (optional); Regeln und Kontakte abschaltbar; danke an ipod86",
@@ -80,19 +93,6 @@
                 "pl": "Rozpoznawanie mowy według języka w tabeli „Głosy według języka”: np. Canary z ioBroker.voice dla rosyjskiego, Whisper dla niemieckiego",
                 "uk": "Розпізнавання мовлення за мовою в таблиці «Голоси за мовами»: наприклад, Canary з ioBroker.voice для російської, Whisper для німецької",
                 "zh-cn": "在“按语言的语音”表中按语言选择语音识别：例如俄语用 ioBroker.voice 的 Canary，德语用 Whisper"
-            },
-            "0.1.4": {
-                "en": "PIN digits stay out of call.dtmf also right before the prompt and after the last try; every audio source is limited to 20 MB (also iobfile, data URL, base64; downloads stop at the limit); admin 8 is needed (central credential store); README and help in English only",
-                "de": "PIN-Ziffern bleiben auch kurz vor der Ansage und nach dem letzten Versuch aus call.dtmf heraus; jede Audioquelle ist auf 20 MB begrenzt (auch iobfile, Data-URL, Base64; Downloads stoppen an der Grenze); Admin 8 wird benötigt (zentraler Anmeldedatenspeicher); README und Hilfe nur auf Englisch",
-                "ru": "Цифры PIN не попадают в call.dtmf и сразу перед подсказкой, и после последней попытки; любой источник аудио ограничен 20 МБ (также iobfile, data URL, base64; загрузка останавливается на пределе); нужен admin 8 (центральное хранилище учётных данных); README и справка только на английском",
-                "pt": "Os dígitos do PIN ficam fora de call.dtmf também logo antes do aviso e após a última tentativa; cada fonte de áudio é limitada a 20 MB (também iobfile, URL de dados, base64; as transferências param no limite); é necessário o admin 8 (armazenamento central de credenciais); README e ajuda apenas em inglês",
-                "nl": "PIN-cijfers blijven ook vlak voor de melding en na de laatste poging buiten call.dtmf; elke audiobron is beperkt tot 20 MB (ook iobfile, data-URL, base64; downloads stoppen bij de grens); admin 8 is nodig (centrale opslag van inloggegevens); README en hulp alleen in het Engels",
-                "fr": "Les chiffres du PIN restent hors de call.dtmf aussi juste avant l'invite et après le dernier essai ; chaque source audio est limitée à 20 Mo (aussi iobfile, URL data, base64 ; les téléchargements s'arrêtent à la limite) ; admin 8 est requis (stockage central des identifiants) ; README et aide uniquement en anglais",
-                "it": "Le cifre del PIN restano fuori da call.dtmf anche subito prima del messaggio e dopo l'ultimo tentativo; ogni sorgente audio è limitata a 20 MB (anche iobfile, URL data, base64; i download si fermano al limite); serve admin 8 (archivio centrale delle credenziali); README e guida solo in inglese",
-                "es": "Los dígitos del PIN quedan fuera de call.dtmf también justo antes del aviso y tras el último intento; cada fuente de audio está limitada a 20 MB (también iobfile, URL de datos, base64; las descargas se detienen en el límite); se necesita admin 8 (almacén central de credenciales); README y ayuda solo en inglés",
-                "pl": "Cyfry PIN-u nie trafiają do call.dtmf także tuż przed komunikatem i po ostatniej próbie; każde źródło dźwięku jest ograniczone do 20 MB (także iobfile, data URL, base64; pobieranie zatrzymuje się na limicie); wymagany jest admin 8 (centralny magazyn danych logowania); README i pomoc tylko po angielsku",
-                "uk": "Цифри PIN не потрапляють у call.dtmf і безпосередньо перед підказкою, і після останньої спроби; будь-яке джерело аудіо обмежене 20 МБ (також iobfile, data URL, base64; завантаження зупиняється на межі); потрібен admin 8 (центральне сховище облікових даних); README і довідка лише англійською",
-                "zh-cn": "PIN 数字在提示音之前和最后一次尝试之后也不会进入 call.dtmf；所有音频来源限制为 20 MB（包括 iobfile、data URL、base64；下载达到上限即停止）；需要 admin 8（中央凭据存储）；README 和帮助仅为英文"
             }
         },
         "titleLang": {

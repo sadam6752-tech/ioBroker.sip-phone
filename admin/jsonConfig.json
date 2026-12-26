@@ -691,7 +691,7 @@
                 "agentPin": {
                     "type": "password",
                     "label": "Agent PIN (4 to 12 digits)",
-                    "help": "Asked on the keypad before a call reaches the agent, because a caller number can be faked. Empty = no PIN.",
+                    "help": "Asked on the keypad before a call reaches the agent or a script, because a caller number can be faked. Empty = no PIN: the agent answers without it, a script rule with PIN refuses the call.",
                     "newLine": true,
                     "visible": true,
                     "xs": 12,

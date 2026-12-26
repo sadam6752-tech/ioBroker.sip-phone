@@ -142,6 +142,12 @@ interface Routed {
     fallback: () => void;
     /** When it started ringing (ms) */
     since: number;
+    /** The rule of the call; its PIN is asked before the first command that needs the line */
+    rule: IncomingRule;
+    /** open: not asked yet or being asked; passed: typed; off: the rule does not ask for it */
+    pin: 'open' | 'passed' | 'off';
+    /** Runs while the PIN is asked, all commands wait for it */
+    pinAsked: Promise<boolean> | null;
 }
 
 /** One row of the table "Incoming calls" */
@@ -155,8 +161,10 @@ export interface IncomingRule {
     language?: string;
     /** Own greeting; '' = the built-in one */
     greeting?: string;
-    /** Ask for the PIN of the settings before the agent (default true) */
+    /** Ask for the PIN of the settings before the agent or the script (default true) */
     pin?: boolean;
+    /** The PIN was typed in this call already (rule of a script): not asked again */
+    pinPassed?: boolean;
     /** Handed over by a script (route "agent"): without a PIN in the settings the agent is refused */
     fromScript?: boolean;
 }
@@ -343,6 +351,7 @@ export class Phone extends EventEmitter {
     private readonly limit: RateLimit;
     private readonly talk: ((call: Call, rule: IncomingRule, context?: TalkContext) => Promise<void>) | null;
     private readonly voicemail: ((call: Call, rule: IncomingRule) => Promise<void>) | null;
+    private readonly scriptPin: ((call: Call, rule: IncomingRule) => Promise<boolean>) | null;
     private readonly mailbox:
         ((call: Call, rule: IncomingRule, callBack: MailboxCallBack | null) => Promise<MailboxResult>) | null;
     private readonly maxTimers = new WeakMap<Call, unknown>();
@@ -369,6 +378,8 @@ export class Phone extends EventEmitter {
         voicemail?: (call: Call, rule: IncomingRule) => Promise<void>;
         /** A script lets the caller listen to the answering machine */
         mailbox?: (call: Call, rule: IncomingRule, callBack: MailboxCallBack | null) => Promise<MailboxResult>;
+        /** Asks for the PIN before a script gets the caller; false = not passed, the call was hung up */
+        scriptPin?: (call: Call, rule: IncomingRule) => Promise<boolean>;
         /** Speech recognition for spoken answers of ask */
         stt?: Transcriber;
     }) {
@@ -376,6 +387,7 @@ export class Phone extends EventEmitter {
         this.talk = opts.talk || null;
         this.voicemail = opts.voicemail || null;
         this.mailbox = opts.mailbox || null;
+        this.scriptPin = opts.scriptPin || null;
         this.stt = opts.stt || null;
         this.config = opts.config;
         this.timers = opts.timers;
@@ -572,11 +584,21 @@ export class Phone extends EventEmitter {
             idleTimer: null,
             fallback: () => undefined,
             since: Date.now(),
+            rule,
+            pin: rule.pin !== false && this.scriptPin ? 'open' : 'off',
+            pinAsked: null,
         };
+        if (r.pin === 'open') {
+            call.secretDigits = true; // keys pressed before the prompt may be the PIN already
+        }
         // the answering machine of the default action records the call itself
         let recordedElsewhere = false;
         this.routed = r;
-        call.on('dtmf', (d: string) => r.digits.push(d));
+        call.on('dtmf', (d: string) => {
+            if (r.pin !== 'open') {
+                r.digits.push(d); // the PIN itself is never a key of the menu
+            }
+        });
         this.log.info(`Incoming call from ${who}: handed to the scripts (rule ${rule.number})`);
         void call.ended.then(() => {
             this.timers.clearTimeout(r.waitTimer);
@@ -619,6 +641,33 @@ export class Phone extends EventEmitter {
             time: Date.now(),
             script: String(rule.script || '').trim(),
         } satisfies IncomingEvent);
+    }
+
+    /**
+     * The PIN of the rule, before the script gets the caller. The number of a caller can be faked, and what a menu does
+     * is as open as the rule.
+     */
+    private async askScriptPin(r: Routed): Promise<boolean> {
+        this.timers.clearTimeout(r.idleTimer);
+        let passed = false;
+        try {
+            passed = (await this.scriptPin?.(r.call, r.rule)) === true;
+        } catch (e) {
+            // e.g. no speech for the prompt: without the PIN nobody gets to the menu
+            if (r.call.state === 'connected') {
+                this.log.warn(
+                    `Call from ${r.call.number || 'unknown'}: the PIN was not asked: ${(e as Error).message}`,
+                );
+            }
+        }
+        if (passed && r.call.state === 'connected') {
+            r.pin = 'passed';
+            return true;
+        }
+        if (r.call.state === 'connected') {
+            await r.call.hangup();
+        }
+        return false;
     }
 
     /** A connected call of the scripts without commands is hung up after a while (a script that stopped) */
@@ -677,6 +726,12 @@ export class Phone extends EventEmitter {
         if (needsLine && call.state !== 'connected') {
             return { error: 'The call has ended', reason: 'NOT_CONNECTED' };
         }
+        // leaving a message and hanging up need no PIN, everything else waits for it
+        if (r.pin === 'open' && (m.action === 'answer' || (needsLine && m.action !== 'voicemail'))) {
+            if (!(await (r.pinAsked ??= this.askScriptPin(r)))) {
+                return { error: 'The caller did not pass the PIN', reason: 'NOT_CONNECTED' };
+            }
+        }
         this.touchRoute(r);
         try {
             switch (m.action) {
@@ -697,7 +752,8 @@ export class Phone extends EventEmitter {
                     await this.talk(call, {
                         number: '*',
                         action: 'agent',
-                        pin: m.pin !== false,
+                        pin: m.pin !== false || r.pin === 'passed',
+                        pinPassed: r.pin === 'passed',
                         language: m.language || '',
                         fromScript: true,
                     });
@@ -717,7 +773,7 @@ export class Phone extends EventEmitter {
                         return { error: 'Listening to the answering machine is off', reason: 'NOT_SUPPORTED' };
                     }
                     r.busy = true;
-                    const pin = m.pin !== false;
+                    const pin = m.pin !== false || r.pin === 'passed';
                     let mode = m.callBack || 'allowed';
                     if (mode === 'all' && !pin) {
                         this.log.warn(
@@ -749,6 +805,7 @@ export class Phone extends EventEmitter {
                             number: '*',
                             action: 'voicemail',
                             pin,
+                            pinPassed: r.pin === 'passed',
                             language: m.language || '',
                             fromScript: true,
                         },

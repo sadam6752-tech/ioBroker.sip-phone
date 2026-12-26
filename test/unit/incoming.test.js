@@ -64,8 +64,10 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
     let phone;
     let talks;
     let mailboxes;
+    let pins;
 
     beforeEach(async () => {
+        pins = 0;
         talks = [];
         mailboxes = [];
         reg = await startRegistrar({
@@ -96,14 +98,26 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
                 incomingRules: [
                     { number: '**611', action: 'agent', language: 'de' },
                     { number: '**612', action: 'reject' },
-                    { number: '**614', action: 'script' },
-                    { number: '**615', action: 'script', script: 'script.js.Telefon.Menu' },
+                    { number: '**614', action: 'script', pin: false },
+                    { number: '**615', action: 'script', script: 'script.js.Telefon.Menu', pin: false },
+                    { number: '**616', action: 'script', pin: true },
                 ],
                 incomingDefault: 'ignore',
             },
             timers,
             log,
             audio: { load: async () => tone(440, 300) },
+            // the PIN is 1#; anything else hangs up
+            scriptPin: async call => {
+                pins++;
+                const digit = await new Promise(r => call.once('dtmf', r));
+                await sleep(100); // the # comes after it
+                call.secretDigits = false;
+                if (digit !== '1') {
+                    await call.hangup();
+                }
+                return digit === '1';
+            },
             mailbox: async (call, rule, callBack) => {
                 mailboxes.push(rule);
                 if (rule.language === 'callback') {
@@ -294,6 +308,70 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
             assert.deepEqual(await phone.route({ action: 'answer' }), { ok: true });
             await waitFor(() => c.statuses.includes('200 INVITE'));
             await phone.route({ action: 'end' });
+        });
+
+        it('a rule with the PIN asks for it before the script gets the caller', async () => {
+            const c = reg.callPhone({ from: '<sip:**616@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            let answered = false;
+            const answer = phone.route({ action: 'answer' }).then(r => ((answered = true), r));
+            await waitFor(() => pins === 1);
+            const play = phone.route({ action: 'play', text: 'Menu' }); // waits for the PIN as well
+            await sleep(300);
+            assert.equal(answered, false, 'the script waits for the PIN');
+            assert.equal(phone.current.secretDigits, true);
+            reg.keyCall(c, '1');
+            reg.keyCall(c, '#');
+            assert.deepEqual(await answer, { ok: true });
+            assert.deepEqual(await play, { ok: true });
+            assert.equal(pins, 1, 'asked once for both commands');
+            // the PIN is not a key of the menu
+            assert.deepEqual(await phone.route({ action: 'digit', timeoutSec: 1 }), { ok: true, digit: '' });
+            // the agent and the answering machine do not ask again, also when the script asks for the PIN
+            await phone.route({ action: 'mailbox', pin: false });
+            assert.equal(mailboxes[0].pin, true);
+            assert.equal(mailboxes[0].pinPassed, true);
+            await phone.route({ action: 'agent' });
+            assert.equal(talks[0].rule.pinPassed, true);
+            assert.equal(pins, 1);
+            await waitFor(() => phone.current === null);
+        });
+
+        it('a wrong PIN ends the call, the script gets nothing', async () => {
+            const c = reg.callPhone({ from: '<sip:**616@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            const res = phone.route({ action: 'transfer', to: '**620' });
+            await waitFor(() => pins === 1);
+            reg.keyCall(c, '2');
+            assert.equal((await res).reason, 'NOT_CONNECTED');
+            assert.equal(reg.state.invites.length, 0, 'nobody was called');
+            await waitFor(() => phone.current === null);
+        });
+
+        it('the PIN cannot be asked (no speech): the call ends, the script gets nothing', async () => {
+            phone.scriptPin = async () => {
+                throw new Error('no speech');
+            };
+            const c = reg.callPhone({ from: '<sip:**616@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            assert.equal((await phone.route({ action: 'play', text: 'Menu' })).reason, 'NOT_CONNECTED');
+            assert.ok(c.statuses.includes('200 INVITE'));
+            await waitFor(() => phone.current === null);
+        });
+
+        it('a rule with the PIN: rejecting needs none, a rule without it never asks', async () => {
+            const c = reg.callPhone({ from: '<sip:**616@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            await phone.route({ action: 'end', how: 'busy' });
+            await waitFor(() => c.statuses.includes('486 INVITE'));
+            await waitFor(() => phone.current === null);
+            reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 2);
+            assert.deepEqual(await phone.route({ action: 'answer' }), { ok: true });
+            await phone.route({ action: 'mailbox' });
+            assert.equal(mailboxes[0].pinPassed, false);
+            await phone.route({ action: 'end' });
+            assert.equal(pins, 0);
         });
 
         it('a ringing call can be rejected as busy', async () => {

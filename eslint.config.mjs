@@ -29,6 +29,7 @@ export default [
             'test/**/*.js',
             '*.config.mjs',
             'admin/',
+            'docs/',
             '**/adapter-config.d.ts',
         ],
     },

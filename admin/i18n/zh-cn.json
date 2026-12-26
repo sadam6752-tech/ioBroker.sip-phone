@@ -101,7 +101,7 @@
     "The agent answers in the language of the caller; this voice speaks it. Without a row: the voice of the tab Audio. The model (server only) replaces the model of the tab Audio for this language. The fallback voice speaks this language when the server fails (empty = the voice of the tab Audio). With the gender the agent speaks about itself in the matching form (female: “I switched it off” as in Russian “выключила”). Speech recognition: the one that understands this language best (e.g. ioBroker.voice with Canary for Russian, the Whisper server for German), with the instance, server or model set above; empty = the speech recognition above. The fallback above is used as well.": "智能体用来电者的语言回答，由此语音朗读。无此行：使用“音频”选项卡的语音。模型（仅服务器）在此语言下替代“音频”选项卡的模型。服务器失败时由备用语音说此语言（留空 = “音频”选项卡的语音）。设置性别后，智能体会以相应的语法形式谈论自己（例如女性：俄语“выключила”）。 语音识别：最能理解该语言的识别（例如俄语用带 Canary 的 ioBroker.voice，德语用 Whisper 服务器），使用上面设置的实例、服务器或模型；留空 = 使用上面的语音识别。上面的备用语音识别同样适用。",
     "Fallback voice (ioBroker.voice)": "备用语音（ioBroker.voice）",
     "Agent PIN (4 to 12 digits)": "智能体 PIN（4 至 12 位数字）",
-    "Asked on the keypad before a call reaches the agent, because a caller number can be faked. Empty = no PIN.": "来电接通智能体之前须用拨号键盘输入，因为来电号码可能被伪造。留空 = 不需要 PIN。",
+    "Asked on the keypad before a call reaches the agent or a script, because a caller number can be faked. Empty = no PIN: the agent answers without it, a script rule with PIN refuses the call.": "来电接通智能体或脚本之前须用拨号键盘输入，因为来电号码可能被伪造。留空 = 不需要 PIN：智能体直接应答，而勾选了 PIN 的脚本规则会拒绝来电。",
     "PIN": "需要 PIN",
     "Contacts": "联系人",
     "Name": "名称",
