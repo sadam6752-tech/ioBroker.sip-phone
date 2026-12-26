@@ -175,6 +175,7 @@ class SipPhone extends utils.Adapter {
                     nat: c.nat === 'off' ? 'off' : 'auto',
                     codecs: codecs.length ? codecs : ['PCMA', 'PCMU'],
                     dtmfMode: c.dtmfMode === 'rfc2833' ? 'rfc2833' : 'info',
+                    dtmfTones: c.dtmfTones !== false,
                     allowList: String(c.allowList || ''),
                     ringSec: int(c.ringSec, 5, 300, 30),
                     maxCallSec: int(c.maxCallSec, 0, 3600, 120),

@@ -10,6 +10,7 @@
 import * as dgram from 'node:dgram';
 import * as crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { DtmfDetector } from './audio/dtmf';
 import * as g711 from './audio/g711';
 import type { Codec } from './sip/sdp';
 import type { SrtpContext } from './srtp';
@@ -22,6 +23,8 @@ export interface RtpOptions {
     localIp: string;
     portMin: number;
     portMax: number;
+    /** Look for DTMF tones in the audio (event 'tone', and 'tone-on' while the key is held) */
+    dtmfTones?: boolean;
     timers: Timers;
     log: Logger;
 }
@@ -59,6 +62,10 @@ export class RtpSession extends EventEmitter {
     private lastEventTs = -1;
     private eventTs = 0;
     private closed = false;
+    /** Finds DTMF tones in the received audio; null = off */
+    private tones: DtmfDetector | null;
+    /** RTP timestamp that the next audio packet should have */
+    private nextTs: number | null = null;
     /** SRTP: our key for sending, theirs for receiving; null = plain RTP */
     srtpTx: SrtpContext | null = null;
     srtpRx: SrtpContext | null = null;
@@ -67,6 +74,7 @@ export class RtpSession extends EventEmitter {
 
     constructor(private readonly opts: RtpOptions) {
         super();
+        this.tones = opts.dtmfTones ? new DtmfDetector() : null;
     }
 
     /** Binds an even port of the configured range. */
@@ -284,20 +292,49 @@ export class RtpSession extends EventEmitter {
         const payload = buf.subarray(off);
         if ((pt === this.localEventPt || pt === this.eventPt) && pt !== 0 && pt !== 8 && payload.length >= 4) {
             const ts = buf.readUInt32BE(4);
+            if (this.tones) {
+                this.emit('tone-on'); // the start of this key may have been in the audio already
+            }
             if (payload[1] & 0x80 && ts !== this.lastEventTs) {
                 // the end packet comes three times: report the event once
                 this.lastEventTs = ts;
                 const digit = DTMF_CODES[payload[0]];
                 if (digit) {
+                    // the remote sends its keys as events: the audio is not searched any more
+                    this.tones = null;
                     this.emit('dtmf', digit);
                 }
             }
-        } else if ((pt === 0 || pt === 8) && this.listenerCount('audio')) {
-            this.emit('audio', g711.decode(payload, pt === 0 ? 'PCMU' : 'PCMA'));
+        } else if ((pt === 0 || pt === 8) && (this.tones || this.listenerCount('audio'))) {
+            const pcm = g711.decode(payload, pt === 0 ? 'PCMU' : 'PCMA');
+            this.findTones(pcm, buf.readUInt32BE(4));
+            this.emit('audio', pcm);
         } else if (pt !== 0 && pt !== 8 && pt !== 13 && !this.unknownPt.has(pt)) {
             // once per payload type: shows what the remote sends that is not used (e.g. events of another type)
             this.unknownPt.add(pt);
             this.opts.log.debug(`RTP: payload type ${pt} received but not used (${payload.length} bytes)`);
+        }
+    }
+
+    /** Looks for DTMF tones in one packet; late packets are left out, missing ones count as silence. */
+    private findTones(pcm: Int16Array, ts: number): void {
+        if (!this.tones) {
+            return;
+        }
+        const gap = this.nextTs === null ? 0 : (ts - this.nextTs) | 0;
+        if (gap < 0 && gap > -FRAME * 50) {
+            return;
+        }
+        this.nextTs = (ts + pcm.length) >>> 0;
+        if (gap) {
+            this.tones.skip(gap > 0 ? gap : FRAME * 50); // backwards: the remote started again
+        }
+        const keys = this.tones.push(pcm);
+        for (const key of keys) {
+            this.emit('tone', key);
+        }
+        if (this.tones.active) {
+            this.emit('tone-on');
         }
     }
 

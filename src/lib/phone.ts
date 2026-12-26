@@ -41,6 +41,8 @@ export interface PhoneConfig {
     nat: 'auto' | 'off';
     codecs: CodecName[];
     dtmfMode: DtmfMode;
+    /** Also recognize the keys of a caller as tones in the audio */
+    dtmfTones?: boolean;
     /** Allowed numbers, one pattern per line */
     allowList: string;
     ringSec: number;
@@ -1578,6 +1580,7 @@ export class Phone extends EventEmitter {
             number,
             codecs: this.config.codecs,
             dtmfMode: this.config.dtmfMode,
+            dtmfTones: this.config.dtmfTones,
             rtpPortMin: this.config.rtpPortMin,
             rtpPortMax: this.config.rtpPortMax,
             srtp: this.config.srtp,
