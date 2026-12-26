@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.1.9",
+        "version": "0.2.0",
         "news": {
+            "0.2.0": {
+                "en": "Voice menus by script or Blockly, putting through; direct SIP providers, TLS and SRTP (opt-in); rules and contacts can be switched off; thanks to ipod86",
+                "de": "Sprachmenüs per Skript oder Blockly, Weiterverbinden; direkte SIP-Anbieter, TLS und SRTP (optional); Regeln und Kontakte abschaltbar; danke an ipod86",
+                "ru": "Голосовые меню через скрипт или Blockly, соединение с другим номером; прямые SIP-провайдеры, TLS и SRTP (по желанию); правила и контакты можно отключать; спасибо ipod86",
+                "pt": "Menus de voz por script ou Blockly, transferência de chamadas; operadores SIP diretos, TLS e SRTP (opcional); regras e contactos podem ser desativados; obrigado a ipod86",
+                "nl": "Spraakmenu's via script of Blockly, doorverbinden; directe SIP-providers, TLS en SRTP (optioneel); regels en contacten uitschakelbaar; dank aan ipod86",
+                "fr": "Menus vocaux par script ou Blockly, transfert d'appel ; fournisseurs SIP directs, TLS et SRTP (en option) ; règles et contacts désactivables ; merci à ipod86",
+                "it": "Menu vocali con script o Blockly, trasferimento di chiamata; provider SIP diretti, TLS e SRTP (facoltativi); regole e contatti disattivabili; grazie a ipod86",
+                "es": "Menús de voz por script o Blockly, transferencia de llamadas; proveedores SIP directos, TLS y SRTP (opcional); reglas y contactos desactivables; gracias a ipod86",
+                "pl": "Menu głosowe przez skrypt lub Blockly, przełączanie rozmów; bezpośredni dostawcy SIP, TLS i SRTP (opcjonalnie); reguły i kontakty można wyłączać; podziękowania dla ipod86",
+                "uk": "Голосові меню через скрипт або Blockly, з'єднання з іншим номером; прямі SIP-провайдери, TLS і SRTP (за бажанням); правила й контакти можна вимикати; дякуємо ipod86",
+                "zh-cn": "通过脚本或 Blockly 的语音菜单、转接电话；直接连接 SIP 运营商、TLS 和 SRTP（可选）；规则和联系人可停用；感谢 ipod86"
+            },
             "0.1.9": {
                 "en": "Answering machine: greeting, recording with text, notice to Telegram, listening by phone (key 3 after the PIN); thanks to ipod86",
                 "de": "Anrufbeantworter: Ansage, Aufnahme mit Text, Hinweis an Telegram, Abhören per Telefon (Taste 3 nach der PIN); danke an ipod86",
@@ -80,19 +93,6 @@
                 "pl": "Cyfry PIN-u nie trafiają do call.dtmf także tuż przed komunikatem i po ostatniej próbie; każde źródło dźwięku jest ograniczone do 20 MB (także iobfile, data URL, base64; pobieranie zatrzymuje się na limicie); wymagany jest admin 8 (centralny magazyn danych logowania); README i pomoc tylko po angielsku",
                 "uk": "Цифри PIN не потрапляють у call.dtmf і безпосередньо перед підказкою, і після останньої спроби; будь-яке джерело аудіо обмежене 20 МБ (також iobfile, data URL, base64; завантаження зупиняється на межі); потрібен admin 8 (центральне сховище облікових даних); README і довідка лише англійською",
                 "zh-cn": "PIN 数字在提示音之前和最后一次尝试之后也不会进入 call.dtmf；所有音频来源限制为 20 MB（包括 iobfile、data URL、base64；下载达到上限即停止）；需要 admin 8（中央凭据存储）；README 和帮助仅为英文"
-            },
-            "0.1.3": {
-                "en": "Digits of the agent PIN no longer appear in call.dtmf; connection type cloud (optional speech services); a second call can no longer start while the speech is made; a failed start is retried every minute; longer stop time; the speech test sends a stored key only to the saved address",
-                "de": "Ziffern der Agenten-PIN erscheinen nicht mehr in call.dtmf; Verbindungstyp Cloud (optionale Sprachdienste); während die Sprache erzeugt wird, kann kein zweiter Anruf mehr starten; ein fehlgeschlagener Start wird jede Minute wiederholt; längere Zeit zum Beenden; der Sprachtest sendet einen gespeicherten Schlüssel nur an die gespeicherte Adresse",
-                "ru": "Цифры PIN агента больше не попадают в call.dtmf; тип подключения cloud (необязательные речевые сервисы); пока создаётся речь, второй звонок больше не начнётся; неудачный запуск повторяется каждую минуту; больше времени на остановку; тест речи отправляет сохранённый ключ только на сохранённый адрес",
-                "pt": "Os dígitos do PIN do agente já não aparecem em call.dtmf; tipo de ligação cloud (serviços de voz opcionais); já não pode começar uma segunda chamada enquanto a voz é gerada; um arranque falhado é repetido a cada minuto; mais tempo para parar; o teste de voz envia uma chave guardada apenas para o endereço guardado",
-                "nl": "Cijfers van de agent-PIN verschijnen niet meer in call.dtmf; verbindingstype cloud (optionele spraakdiensten); tijdens het maken van de spraak kan geen tweede gesprek meer starten; een mislukte start wordt elke minuut herhaald; langere stoptijd; de spraaktest stuurt een opgeslagen sleutel alleen naar het opgeslagen adres",
-                "fr": "Les chiffres du PIN de l'agent n'apparaissent plus dans call.dtmf ; type de connexion cloud (services vocaux optionnels) ; un second appel ne peut plus démarrer pendant la génération de la voix ; un démarrage échoué est relancé chaque minute ; délai d'arrêt plus long ; le test vocal n'envoie une clé enregistrée qu'à l'adresse enregistrée",
-                "it": "Le cifre del PIN dell'agente non compaiono più in call.dtmf; tipo di connessione cloud (servizi vocali facoltativi); mentre si genera la voce non può più partire una seconda chiamata; un avvio fallito viene ripetuto ogni minuto; tempo di arresto più lungo; il test vocale invia una chiave salvata solo all'indirizzo salvato",
-                "es": "Los dígitos del PIN del agente ya no aparecen en call.dtmf; tipo de conexión cloud (servicios de voz opcionales); ya no puede empezar una segunda llamada mientras se genera la voz; un arranque fallido se reintenta cada minuto; más tiempo para detenerse; la prueba de voz envía una clave guardada solo a la dirección guardada",
-                "pl": "Cyfry PIN-u agenta nie pojawiają się już w call.dtmf; typ połączenia cloud (opcjonalne usługi mowy); podczas tworzenia mowy nie może już ruszyć drugie połączenie; nieudany start jest ponawiany co minutę; dłuższy czas zatrzymania; test mowy wysyła zapisany klucz tylko na zapisany adres",
-                "uk": "Цифри PIN агента більше не потрапляють у call.dtmf; тип підключення cloud (необов'язкові мовні сервіси); поки створюється мовлення, другий дзвінок більше не почнеться; невдалий запуск повторюється щохвилини; більше часу на зупинку; тест мовлення надсилає збережений ключ лише на збережену адресу",
-                "zh-cn": "代理 PIN 的数字不再出现在 call.dtmf 中；连接类型改为 cloud（可选语音服务）；生成语音期间不再会开始第二个通话；启动失败后每分钟重试；更长的停止时间；语音测试只将已保存的密钥发送到已保存的地址"
             }
         },
         "titleLang": {

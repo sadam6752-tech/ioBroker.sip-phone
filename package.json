@@ -1,6 +1,6 @@
 {
   "name": "iobroker.sip-phone",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "description": "Lightweight SIP phone for ioBroker without Asterisk: registers at the FRITZ!Box, makes voice alarm calls with text to speech and confirmation by digit",
   "author": {
     "name": "sadam6752-tech",

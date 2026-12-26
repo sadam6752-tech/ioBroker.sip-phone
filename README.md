@@ -377,7 +377,7 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.2.0 (2026-12-26)
 
 - (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net
 - (@ipod86) Encryption: SIP over TLS and the audio over SRTP; tested with dus.net
@@ -403,10 +403,6 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 - (@sadam6752-tech) Two pauses can be set: after the person answers and between the key press and the confirmation of `ask` (tab Audio, or `startDelayMs` and `confirmDelayMs` per call)
 - (@sadam6752-tech) `ask` with speech accepts a key that is pressed before the message starts
 - (@sadam6752-tech) README: `ask` also takes a `file`
-
-### 0.1.5 (2026-12-19)
-
-- (@sadam6752-tech) Speech recognition per language in the table "Voices per language": e.g. Canary of ioBroker.voice for Russian, Whisper for German; the language of the call chooses
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

@@ -1,5 +1,9 @@
 # Older changes
 
+### 0.1.5 (2026-12-19)
+
+- (@sadam6752-tech) Speech recognition per language in the table "Voices per language": e.g. Canary of ioBroker.voice for Russian, Whisper for German; the language of the call chooses
+
 ### 0.1.4 (2026-12-16)
 
 - (@sadam6752-tech) The digits of the agent PIN stay out of `call.dtmf` also right before the prompt and after the last try
