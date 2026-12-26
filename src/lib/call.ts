@@ -674,7 +674,7 @@ export class Call extends EventEmitter {
     private listenKeys(rtp: RtpSession): void {
         rtp.on('dtmf', (d: string) => this.onKey(d));
         rtp.on('tone', (d: string, since: number) => this.onKey(d, since));
-        rtp.on('tone-on', () => this.keys.toneOn(Date.now()));
+        rtp.on('tone-on', (d: string) => this.keys.toneOn(d, Date.now()));
     }
 
     /**

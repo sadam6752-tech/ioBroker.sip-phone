@@ -133,7 +133,11 @@ describe('Keys from two sources', () => {
                 ? [{ at, run: () => (f.signal(k, at) ? k : '') }]
                 : [
                       { at: at + 20, run: () => (f.tone(k, at, at + 20) ? k : '') },
-                      { at: at + ms, run: () => (f.toneOn(at + ms), '') },
+                      // a packet every 20 ms
+                      ...Array.from({ length: ms / 20 - 1 }, (_, i) => at + 40 + i * 20).map(t => ({
+                          at: t,
+                          run: () => (f.toneOn(k, t), ''),
+                      })),
                   ],
         );
         return steps
@@ -153,6 +157,16 @@ describe('Keys from two sources', () => {
         assert.equal(count([['1', 'tone', 0], ['1', 'info', 320]]), '1'); // prettier-ignore
         assert.equal(count([['1', 'tone', 0], ['1', 'info', 340]]), '11', 'too far away: two keys'); // prettier-ignore
         assert.equal(count([['1', 'tone', 0], ['2', 'tone', 150], ['1', 'info', 200], ['2', 'info', 300]]), '12'); // prettier-ignore
+    });
+
+    it('an old tone does not go on when the same key is pressed later as an event', () => {
+        const f = new KeyFilter();
+        assert.equal(f.tone('1', 0, 20), true);
+        f.toneOn('1', 5000);
+        assert.equal(f.signal('1', 5100), true);
+        assert.equal(f.tone('2', 6000, 6020), true);
+        f.toneOn('3', 6200);
+        assert.equal(f.signal('2', 6300), true, 'another key does not make the tone longer');
     });
 
     it('a fast 11 only as tones or only as SIP INFO', () => {
@@ -279,14 +293,14 @@ describe('DTMF tones in an RTP stream', () => {
         assert.equal(got, '1');
     });
 
-    it('an event that starts as a tone and is held: the filter hears that it goes on', async () => {
+    it('a running event tells which key is held', async () => {
         await start(true);
-        let held = 0;
-        rtp.on('tone-on', () => held++);
+        const held = [];
+        rtp.on('tone-on', k => held.push(k));
         const running = event(1, 9000)[0];
         running[13] = 10; // not the end yet
         await send([running, running, running]);
-        assert.equal(held, 3);
+        assert.deepEqual(held, ['1', '1', '1']);
         assert.equal(got, '');
     });
 
@@ -297,11 +311,10 @@ describe('DTMF tones in an RTP stream', () => {
         assert.equal(got, '12');
     });
 
-    it('stops looking for tones once the remote sends RFC 4733 events', async () => {
+    it('events and tones in one call', async () => {
         await start(true);
-        await send(event(5, 9000));
-        await send(packets(typed('12'), 'PCMA', { seq: 600, ts: 20_000 }));
-        assert.equal(got, '(5)');
+        await send([...event(1, 9000), ...packets(typed('23'), 'PCMA', { seq: 510, ts: 9800 })]);
+        assert.equal(got, '(1)23');
     });
 
     it('switched off: no tones, the audio still arrives', async () => {
@@ -390,7 +403,9 @@ describe('DTMF tones in a call against a mock FRITZ!Box', function () {
     it('the first key as SIP INFO and tone, the others only as tones', async () => {
         const incoming = await connect();
         reg.keyCall(incoming, '1');
-        await sleep(100);
+        for (let i = 0; i < 100 && !heard; i++) {
+            await sleep(5);
+        }
         for (const k of '1123') {
             await tone(k);
         }
@@ -405,6 +420,48 @@ describe('DTMF tones in a call against a mock FRITZ!Box', function () {
         await sleep(100);
         await tone('2');
         assert.equal(heard, '12');
+    });
+
+    it('a held key whose SIP INFO comes when it is released counts once', async () => {
+        const incoming = await connect();
+        for (const p of packets(key('1', 700))) {
+            reg.sendRtp(p);
+            await sleep(20);
+        }
+        reg.keyCall(incoming, '1');
+        await sleep(100);
+        assert.equal(heard, '1');
+    });
+
+    it('the beginning of the tone counts, not when it is recognized', async () => {
+        const incoming = await connect();
+        reg.keyCall(incoming, '1');
+        for (let i = 0; i < 100 && !heard; i++) {
+            await sleep(5);
+        }
+        const signalAt = Date.now();
+        await sleep(300);
+        call.rtp.emit('tone', '1', signalAt + 100);
+        assert.equal(heard, '1');
+    });
+
+    it('a held key as RFC 4733 event that begins as a tone counts once', async () => {
+        await connect();
+        await tone('1');
+        const [end] = event(1, 9000);
+        const running = Buffer.from(end);
+        running[13] = 10; // not the end yet
+        for (let i = 0; i < 30; i++) {
+            reg.sendRtp(running);
+            await sleep(20);
+        }
+        reg.sendRtp(end);
+        await sleep(100);
+        assert.equal(heard, '1');
+        await sleep(300);
+        reg.sendRtp(event(1, 20_000)[0]);
+        await sleep(100);
+        assert.equal(heard, '11', 'the next event of the same key is a new key');
     });
 
     it('SIP INFO alone works as before', async () => {

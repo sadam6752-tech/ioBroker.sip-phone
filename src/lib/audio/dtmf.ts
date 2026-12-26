@@ -57,7 +57,7 @@ export class DtmfDetector {
     private seen = 0;
     private missing = 0;
     /** The key whose tone is on, '' = none */
-    private active = '';
+    active = '';
     private at = 0;
     /** When the samples arrived in which the last recognized tone began */
     since = 0;
@@ -154,6 +154,8 @@ export class DtmfDetector {
  * reported only when the key is released.
  */
 const SAME_KEY_MS = 250;
+/** How long a signal waits for its tone, which is recognized a little after its beginning */
+const KEEP_MS = 1000;
 
 interface Tone {
     key: string;
@@ -184,6 +186,7 @@ export class KeyFilter {
             this.tones.splice(i, 1);
             return false;
         }
+        this.signals = this.signals.filter(s => now - s.at <= KEEP_MS);
         this.signals.push({ key, at: now });
         return true;
     }
@@ -209,10 +212,11 @@ export class KeyFilter {
         return true;
     }
 
-    /** The key of the last tone is still held. */
-    toneOn(now: number): void {
-        if (this.lastTone) {
-            this.lastTone.end = now;
+    /** The key is still held; an old tone of the same key does not go on. */
+    toneOn(key: string, now: number): void {
+        const last = this.lastTone;
+        if (last && last.key === key && now <= last.end + SAME_KEY_MS) {
+            last.end = now;
         }
     }
 }

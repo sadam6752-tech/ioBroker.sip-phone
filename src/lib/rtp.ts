@@ -17,13 +17,15 @@ import type { SrtpContext } from './srtp';
 import type { Logger, Timers } from './types';
 
 export const FRAME = 160; // samples per 20 ms at 8 kHz
+/** A packet at most this many samples back (200 ms) is late; further back the remote started again */
+const LATE = FRAME * 10;
 const DTMF_CODES = '0123456789*#ABCD';
 
 export interface RtpOptions {
     localIp: string;
     portMin: number;
     portMax: number;
-    /** Look for DTMF tones in the audio (event 'tone' with the key and the time it began, 'tone-on' while it is held) */
+    /** Look for DTMF tones in the audio (event 'tone' with the key and the time it began, 'tone-on' with the key while it is held) */
     dtmfTones?: boolean;
     timers: Timers;
     log: Logger;
@@ -63,7 +65,7 @@ export class RtpSession extends EventEmitter {
     private eventTs = 0;
     private closed = false;
     /** Finds DTMF tones in the received audio; null = off */
-    private tones: DtmfDetector | null;
+    private readonly tones: DtmfDetector | null;
     /** RTP timestamp that the next audio packet should have */
     private nextTs: number | null = null;
     /** SRTP: our key for sending, theirs for receiving; null = plain RTP */
@@ -292,16 +294,14 @@ export class RtpSession extends EventEmitter {
         const payload = buf.subarray(off);
         if ((pt === this.localEventPt || pt === this.eventPt) && pt !== 0 && pt !== 8 && payload.length >= 4) {
             const ts = buf.readUInt32BE(4);
-            if (this.tones) {
-                this.emit('tone-on'); // the start of this key may have been in the audio already
+            const digit = DTMF_CODES[payload[0]];
+            if (this.tones && digit) {
+                this.emit('tone-on', digit); // the start of this key may have been in the audio already
             }
             if (payload[1] & 0x80 && ts !== this.lastEventTs) {
                 // the end packet comes three times: report the event once
                 this.lastEventTs = ts;
-                const digit = DTMF_CODES[payload[0]];
                 if (digit) {
-                    // the remote sends its keys as events: the audio is not searched any more
-                    this.tones = null;
                     this.emit('dtmf', digit);
                 }
             }
@@ -322,19 +322,19 @@ export class RtpSession extends EventEmitter {
             return;
         }
         const gap = this.nextTs === null ? 0 : (ts - this.nextTs) | 0;
-        if (gap < 0 && gap > -FRAME * 50) {
+        if (gap < 0 && gap > -LATE) {
             return;
         }
         this.nextTs = (ts + pcm.length) >>> 0;
         if (gap) {
-            this.tones.skip(gap > 0 ? gap : FRAME * 50); // backwards: the remote started again
+            this.tones.skip(gap > 0 ? gap : LATE); // backwards: the remote started again
         }
         const keys = this.tones.push(pcm, Date.now());
         for (const key of keys) {
             this.emit('tone', key, this.tones.since);
         }
         if (this.tones.sounding) {
-            this.emit('tone-on');
+            this.emit('tone-on', this.tones.active);
         }
     }
 
