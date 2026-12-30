@@ -400,7 +400,7 @@ class SipPhone extends utils.Adapter {
             this.log.warn(
                 `Call with ${call.number || 'anonymous'}: ${textCommand} understands only German and English, not "${language}"`,
             );
-            await this.sayAndHangUp(call, phrasesFor(language).languageUnsupported, language, timers);
+            await this.sayAndHangUp(call, phrasesFor(language).languageUnsupported, language);
             return;
         }
         // an outgoing call has greeted the person already: the PIN prompt goes without "hello, this is ioBroker"
@@ -410,7 +410,7 @@ class SipPhone extends utils.Adapter {
             this.log.warn(
                 `Call with ${call.number || 'anonymous'}: a script handed it to the agent, but no agent PIN is set (tab Incoming calls)`,
             );
-            await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language, timers);
+            await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language);
             return;
         }
         if (rule.pin !== false && !rule.pinPassed && !(await this.pinPassed(call, language, timers, prompt))) {
@@ -623,8 +623,8 @@ class SipPhone extends utils.Adapter {
     }
 
     /** Says one sentence and ends the call. */
-    private async sayAndHangUp(call: Call, text: string, language: string, timers: Timers): Promise<void> {
-        await new Promise<void>(resolve => timers.setTimeout(() => resolve(), 300)); // the handset comes to the ear
+    private async sayAndHangUp(call: Call, text: string, language: string): Promise<void> {
+        await this.delay(300); // the handset comes to the ear
         try {
             const pcm = await this.loadAudio({ text, language });
             if (call.state === 'connected') {
@@ -650,7 +650,6 @@ class SipPhone extends utils.Adapter {
             name: contact?.name || call.name,
             language,
         };
-        const wait = (ms: number): Promise<void> => new Promise(resolve => timers.setTimeout(() => resolve(), ms));
         const agent =
             this.config.voicemailMode === 'agent'
                 ? strangersAgent(this.config.voicemailAgent, this.config.agentInstance)
@@ -724,7 +723,7 @@ class SipPhone extends utils.Adapter {
             );
             return;
         }
-        await wait(300); // the handset comes to the ear
+        await this.delay(300); // the handset comes to the ear
         let greeting: Int16Array = new Int16Array(0);
         const text = String(rule.greeting || '').trim();
         let file = String(this.config.voicemailGreetingFile || '').trim();
@@ -970,7 +969,7 @@ class SipPhone extends utils.Adapter {
         }
         // digits of the PIN stay out of call.dtmf from now on, also those typed before the prompt starts
         call.secretDigits = true;
-        await new Promise<void>(resolve => timers.setTimeout(() => resolve(), 300)); // the handset comes to the ear
+        await this.delay(300); // the handset comes to the ear
         const result = await askPin(
             call,
             { timers, say },
@@ -1005,7 +1004,7 @@ class SipPhone extends utils.Adapter {
             this.log.warn(
                 `Call of ${call.number || 'anonymous'} not handed to the script: the rule asks for the PIN, but no agent PIN is set (tab Incoming calls)`,
             );
-            await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language, timers);
+            await this.sayAndHangUp(call, phrasesFor(language).noPinSet, language);
             return false;
         }
         return this.pinPassed(call, language, timers);

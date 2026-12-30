@@ -449,6 +449,10 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
+### 0.2.4 (2026-12-30)
+
+- (@sadam6752-tech) Pauses use the timer method of the adapter base class (repository checker S5051); dependencies updated
+
 ### 0.2.3 (2026-12-26)
 
 - (@sadam6752-tech) The help for AI agents describes the command `route` (voice menus) and the answering machine
@@ -468,11 +472,6 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 - (@ipod86) Encryption: SIP over TLS and the audio over SRTP; tested with dus.net
 - (@ipod86) Voice menus: incoming calls routed by a script, putting through, listening to the answering machine; own Blockly category Phone; a call rings at least 1 s before a script answers it (Telekom)
 - (@sadam6752-tech) Rules for incoming calls and contacts can be switched off with a checkbox, the language is chosen from a list
-
-### 0.1.9 (2026-12-24)
-
-- (@ipod86) Answering machine: answers after a ring time, greeting or AI agent, recording with text, list in states, notice to Telegram
-- (@sadam6752-tech) Answering machine: listen to the messages by phone with key 3 after the PIN
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

@@ -1,5 +1,10 @@
 # Older changes
 
+### 0.1.9 (2026-12-24)
+
+- (@ipod86) Answering machine: answers after a ring time, greeting or AI agent, recording with text, list in states, notice to Telegram
+- (@sadam6752-tech) Answering machine: listen to the messages by phone with key 3 after the PIN
+
 ### 0.1.8 (2026-12-23)
 
 - (@sadam6752-tech) Phone conversations without AI: commands for devices through ioBroker.smart-text2command (German and English)

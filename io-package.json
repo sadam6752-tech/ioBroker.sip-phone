@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.2.3",
+        "version": "0.2.4",
         "news": {
+            "0.2.4": {
+                "en": "Pauses use the timer method of the adapter base class; dependencies updated",
+                "de": "Pausen nutzen die Timer-Methode der Adapter-Basisklasse; Abhängigkeiten aktualisiert",
+                "ru": "Паузы используют метод таймера базового класса адаптера; обновлены зависимости",
+                "pt": "As pausas usam o método de temporizador da classe base do adaptador; dependências atualizadas",
+                "nl": "Pauzes gebruiken de timermethode van de basisklasse van de adapter; afhankelijkheden bijgewerkt",
+                "fr": "Les pauses utilisent la méthode de temporisation de la classe de base de l'adaptateur ; dépendances mises à jour",
+                "it": "Le pause usano il metodo timer della classe base dell'adattatore; dipendenze aggiornate",
+                "es": "Las pausas usan el método de temporizador de la clase base del adaptador; dependencias actualizadas",
+                "pl": "Przerwy korzystają z metody timera klasy bazowej adaptera; zaktualizowano zależności",
+                "uk": "Паузи використовують метод таймера базового класу адаптера; оновлено залежності",
+                "zh-cn": "停顿改用适配器基类的计时方法；已更新依赖项"
+            },
             "0.2.3": {
                 "en": "The help for AI agents describes the command route (voice menus) and the answering machine",
                 "de": "Die Hilfe für KI-Agenten beschreibt den Befehl route (Sprachmenüs) und den Anrufbeantworter",
@@ -80,19 +93,6 @@
                 "pl": "Rozmowy telefoniczne bez AI: polecenia dla urządzeń przez ioBroker.smart-text2command (niemiecki i angielski)",
                 "uk": "Телефонні розмови без ШІ: команди пристроям через ioBroker.smart-text2command (німецька та англійська)",
                 "zh-cn": "无需 AI 的电话对话：通过 ioBroker.smart-text2command 控制设备（德语和英语）"
-            },
-            "0.1.7": {
-                "en": "Speech output through ioBroker.sayit (5.10 or newer) with its voices; Blockly blocks: call, call and ask for a key, send keys, hang up, call result",
-                "de": "Sprachausgabe über ioBroker.sayit (ab 5.10) mit dessen Stimmen; Blockly-Bausteine: anrufen, anrufen und Taste abfragen, Tasten senden, auflegen, Anrufergebnis",
-                "ru": "Озвучка через ioBroker.sayit (от 5.10) с его голосами; блоки Blockly: позвонить, позвонить и запросить клавишу, отправить клавиши, положить трубку, результат звонка",
-                "pt": "Saída de voz através do ioBroker.sayit (5.10 ou mais recente) com as suas vozes; blocos Blockly: ligar, ligar e pedir uma tecla, enviar teclas, desligar, resultado da chamada",
-                "nl": "Spraakuitvoer via ioBroker.sayit (5.10 of nieuwer) met de bijbehorende stemmen; Blockly-blokken: bellen, bellen en om een toets vragen, toetsen verzenden, ophangen, resultaat van de oproep",
-                "fr": "Sortie vocale via ioBroker.sayit (5.10 ou plus récent) avec ses voix ; blocs Blockly : appeler, appeler et demander une touche, envoyer des touches, raccrocher, résultat de l'appel",
-                "it": "Uscita vocale tramite ioBroker.sayit (5.10 o successivo) con le sue voci; blocchi Blockly: chiama, chiama e chiedi un tasto, invia tasti, riaggancia, risultato della chiamata",
-                "es": "Salida de voz a través de ioBroker.sayit (5.10 o posterior) con sus voces; bloques de Blockly: llamar, llamar y pedir una tecla, enviar teclas, colgar, resultado de la llamada",
-                "pl": "Wyjście mowy przez ioBroker.sayit (5.10 lub nowszy) z jego głosami; bloki Blockly: zadzwoń, zadzwoń i poproś o klawisz, wyślij klawisze, rozłącz, wynik połączenia",
-                "uk": "Озвучення через ioBroker.sayit (від 5.10) з його голосами; блоки Blockly: зателефонувати, зателефонувати й запитати клавішу, надіслати клавіші, покласти слухавку, результат дзвінка",
-                "zh-cn": "通过 ioBroker.sayit（5.10 或更高版本）及其语音进行语音输出；Blockly 积木：拨打、拨打并请求按键、发送按键、挂断、通话结果"
             }
         },
         "titleLang": {
