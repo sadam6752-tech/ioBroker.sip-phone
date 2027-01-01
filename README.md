@@ -263,10 +263,11 @@ the state `call.incoming` names it (`{id, number, name, time, script, adapter}`)
 command `route`. When no script takes it within 3 s, the default action of the settings applies, so no call is lost
 while the scripts are stopped. A connected call without commands for 60 s is hung up.
 
-The column **Script** of the rule chooses the script that gets the call (object browser, folder `script.js`): only the
-trigger of that script reacts, so the settings show which script answers which callers, and several scripts can use
-the same instance for different callers. When the chosen script is deleted or stopped, a warning is logged and the
-default action applies at once. Without a script, every script with the trigger of the instance reacts.
+The column **Script** of the rule chooses the script that gets the call: only the trigger of that script reacts, so the
+settings show which script answers which callers, and several scripts can use the same instance for different callers.
+The list shows the scripts with the trigger first and marks stopped and deleted ones; while the instance is stopped, the
+field holds the ID of the script. When the chosen script is deleted or stopped, a warning is logged and the default
+action applies at once. Without a script, every script with the trigger of the instance reacts.
 
 The column **PIN** of the rule (on by default) protects the whole menu: when the script answers, the caller first types the
 agent PIN, and the first block goes on only after it. A wrong PIN ends the call; the agent and the answering machine do
@@ -448,6 +449,10 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- (@Brainbug01) The script of a rule for incoming calls is chosen from a list, also without the expert mode of admin
 
 ### 0.2.4 (2026-12-30)
 

@@ -57,6 +57,7 @@ import { cleanNumber } from './lib/policy';
 import { TtsCache } from './lib/tts-cache';
 import { askPin, keepPinForAgent, LOCK_PER_NUMBER, LOCK_TOTAL, PIN_TRIES, PinGuard, pinOf } from './lib/pin';
 import { contactsOf, rulesOf } from './lib/rules';
+import { scriptChoices } from './lib/scripts';
 import { concat, encodeMp3WithFfmpeg, RATE, silence } from './lib/audio/pcm';
 import {
     addMessage,
@@ -1438,6 +1439,16 @@ class SipPhone extends utils.Adapter {
         if (obj.command === 'getTtsModels' || obj.command === 'getSttModels' || obj.command === 'getVoices') {
             try {
                 answer(await this.settingsList(obj.command, m));
+            } catch (e) {
+                this.log.debug(`${obj.command}: ${(e as Error).message}`);
+                answer([]);
+            }
+            return;
+        }
+        if (obj.command === 'getScripts') {
+            try {
+                const scripts = await this.getForeignObjectsAsync('script.js.*', 'script');
+                answer(scriptChoices(scripts, this.config.incomingRules));
             } catch (e) {
                 this.log.debug(`${obj.command}: ${(e as Error).message}`);
                 answer([]);

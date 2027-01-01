@@ -788,11 +788,11 @@
                             ]
                         },
                         {
-                            "type": "objectId",
+                            "type": "selectSendTo",
+                            "command": "getScripts",
                             "attr": "script",
                             "title": "Script (for \"A script decides\")",
                             "width": "20%",
-                            "types": ["script"],
                             "disabled": "data.action !== 'script'",
                             "default": ""
                         },

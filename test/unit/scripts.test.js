@@ -1,0 +1,101 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { scriptChoices } = require('../../build/lib/scripts');
+
+const script = (name, enabled = true) => ({
+    type: 'script',
+    common: { name, enabled, expert: true, source: 'SOURCE_MARKER' },
+    native: {},
+});
+const byId = choices => Object.fromEntries(choices.map(({ value, label }) => [value, label]));
+
+describe('Scripts to choose from in the rules for incoming calls', () => {
+    it('starts with the empty entry: every script with the trigger', () => {
+        const choices = scriptChoices({}, undefined);
+        assert.equal(choices.length, 1);
+        assert.equal(choices[0].value, '');
+        assert.equal(choices[0].label.en, 'every script with the trigger');
+    });
+
+    it('shows folder and name, sorted, also of scripts with common.expert', () => {
+        assert.deepEqual(
+            scriptChoices(
+                {
+                    'script.js.Root': script('Root'),
+                    'script.js.Phone.Night.Menu_2': script('Menu 2'),
+                    'script.js.Phone.Menu': script('Menu'),
+                },
+                [],
+            ).slice(1),
+            [
+                { value: 'script.js.Phone.Menu', label: 'Phone / Menu' },
+                { value: 'script.js.Phone.Night.Menu_2', label: 'Phone / Night / Menu 2' },
+                { value: 'script.js.Root', label: 'Root' },
+            ],
+        );
+    });
+
+    it('puts the scripts that react to call.incoming first', () => {
+        const menu = script('Menu', false);
+        menu.common.source = "on({ id: 'sip-phone.0.call.incoming', change: 'any', ack: true }, async (obj) => {});";
+        const choices = scriptChoices(
+            { 'script.js.A': script('A'), 'script.js.Z.Menu': menu, 'script.js.B': script('B') },
+            [],
+        );
+        assert.deepEqual(
+            choices.map(({ value }) => value),
+            ['', 'script.js.Z.Menu', 'script.js.A', 'script.js.B'],
+        );
+        assert.ok(!JSON.stringify(choices).includes('call.incoming'));
+    });
+
+    it('takes the end of the ID when the script has no name as text', () => {
+        const labels = byId(
+            scriptChoices({ 'script.js.A.One': script(''), 'script.js.A.Two': script({ en: 'x' }) }, []),
+        );
+        assert.equal(labels['script.js.A.One'], 'A / One');
+        assert.equal(labels['script.js.A.Two'], 'A / Two');
+    });
+
+    it('marks stopped scripts', () => {
+        const label = byId(scriptChoices({ 'script.js.Phone.Menu': script('Menu', false) }, []))[
+            'script.js.Phone.Menu'
+        ];
+        assert.equal(label.en, 'Phone / Menu (stopped)');
+        assert.equal(label.de, 'Phone / Menu (gestoppt)');
+    });
+
+    it('keeps a deleted script of a saved rule, once', () => {
+        const rules = [{ script: 'script.js.Gone' }, { script: ' script.js.Gone ' }, { script: '' }, {}, null];
+        const choices = scriptChoices({}, rules).slice(1);
+        assert.equal(choices.length, 1);
+        assert.equal(choices[0].value, 'script.js.Gone');
+        assert.equal(choices[0].label.en, 'script.js.Gone (does not exist)');
+    });
+
+    it('leaves out global scripts and folders, unless a rule names the global script', () => {
+        const objects = {
+            'script.js.global.Helpers': script('Helpers'),
+            'script.js.Phone': { type: 'channel', common: { name: 'Phone' }, native: {} },
+        };
+        assert.equal(scriptChoices(objects, []).length, 1);
+        assert.deepEqual(scriptChoices(objects, [{ script: 'script.js.global.Helpers' }]).slice(1), [
+            { value: 'script.js.global.Helpers', label: 'script.js.global.Helpers' },
+        ]);
+    });
+
+    it('has every label in all languages of the admin', () => {
+        const languages = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ru', 'uk', 'zh-cn'];
+        const choices = scriptChoices({ 'script.js.A': script('A', false) }, [{ script: 'script.js.B' }]);
+        assert.equal(choices.length, 3);
+        for (const { label } of choices) {
+            assert.deepEqual(Object.keys(label).sort(), languages);
+        }
+    });
+
+    it('never contains the source', () => {
+        const choices = scriptChoices({ 'script.js.A': script('A'), 'script.js.B': script('B', false) }, []);
+        assert.ok(!JSON.stringify(choices).includes('SOURCE_MARKER'));
+    });
+});
