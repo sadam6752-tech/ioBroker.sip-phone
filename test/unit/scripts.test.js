@@ -18,7 +18,7 @@ describe('Scripts to choose from in the rules for incoming calls', () => {
         assert.equal(choices[0].label.en, 'every script with the trigger');
     });
 
-    it('shows folder and name, sorted, also of scripts with common.expert', () => {
+    it('shows folder and name, sorted, never as a plain text that admin would translate', () => {
         assert.deepEqual(
             scriptChoices(
                 {
@@ -29,9 +29,9 @@ describe('Scripts to choose from in the rules for incoming calls', () => {
                 [],
             ).slice(1),
             [
-                { value: 'script.js.Phone.Menu', label: 'Phone / Menu' },
-                { value: 'script.js.Phone.Night.Menu_2', label: 'Phone / Night / Menu 2' },
-                { value: 'script.js.Root', label: 'Root' },
+                { value: 'script.js.Phone.Menu', label: { en: 'Phone / Menu' } },
+                { value: 'script.js.Phone.Night.Menu_2', label: { en: 'Phone / Night / Menu 2' } },
+                { value: 'script.js.Root', label: { en: 'Root' } },
             ],
         );
     });
@@ -54,8 +54,8 @@ describe('Scripts to choose from in the rules for incoming calls', () => {
         const labels = byId(
             scriptChoices({ 'script.js.A.One': script(''), 'script.js.A.Two': script({ en: 'x' }) }, []),
         );
-        assert.equal(labels['script.js.A.One'], 'A / One');
-        assert.equal(labels['script.js.A.Two'], 'A / Two');
+        assert.equal(labels['script.js.A.One'].en, 'A / One');
+        assert.equal(labels['script.js.A.Two'].en, 'A / Two');
     });
 
     it('marks stopped scripts', () => {
@@ -81,8 +81,19 @@ describe('Scripts to choose from in the rules for incoming calls', () => {
         };
         assert.equal(scriptChoices(objects, []).length, 1);
         assert.deepEqual(scriptChoices(objects, [{ script: 'script.js.global.Helpers' }]).slice(1), [
-            { value: 'script.js.global.Helpers', label: 'script.js.global.Helpers' },
+            { value: 'script.js.global.Helpers', label: { en: 'global / Helpers' } },
         ]);
+    });
+
+    it('marks a stopped global script of a rule and survives a script without common', () => {
+        const choices = scriptChoices(
+            { 'script.js.global.Helpers': script('Helpers', false), 'script.js.Broken': { type: 'script' } },
+            [{ script: 'script.js.global.Helpers' }],
+        );
+        assert.deepEqual(
+            choices.slice(1).map(({ label }) => label.en),
+            ['Broken (stopped)', 'global / Helpers (stopped)'],
+        );
     });
 
     it('has every label in all languages of the admin', () => {

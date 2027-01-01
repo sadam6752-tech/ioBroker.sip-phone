@@ -12,7 +12,7 @@ const STOPPED: Translated = {
     pt: 'parado',
     nl: 'gestopt',
     fr: 'arrêté',
-    it: 'fermato',
+    it: 'arrestato',
     es: 'detenido',
     pl: 'zatrzymany',
     uk: 'зупинено',
@@ -50,8 +50,8 @@ const EVERY: Translated = {
 export interface ScriptChoice {
     /** ID of the script, empty for every script */
     value: string;
-    /** Folder and name, with a note when the script is stopped or missing */
-    label: string | Translated;
+    /** Folder and name, with a note when the script is stopped or missing. Never a plain text: admin would translate it */
+    label: Translated;
 }
 
 /** "Name (note)" in every language of the note. */
@@ -66,7 +66,7 @@ function withNote(name: string, note: Translated): Translated {
 /**
  * The list for the column "Script": ID, folder and name of every script, never its source.
  *
- * The scripts that react to call.incoming come first: only they can answer a call. The others follow, because a script
+ * The scripts that react to call.incoming come first. The others follow, because a script
  * can also build the ID of the state. A script of a saved rule that was deleted stays in the list, so the rule still
  * shows it.
  *
@@ -74,27 +74,33 @@ function withNote(name: string, note: Translated): Translated {
  * @param rules - The saved rules for incoming calls
  */
 export function scriptChoices(scripts: Record<string, ioBroker.Object | null>, rules: unknown): ScriptChoice[] {
+    const rows: unknown[] = Array.isArray(rules) ? rules : [];
+    const saved = new Set<string>();
+    for (const row of rows) {
+        const script = typeof row === 'object' && row && 'script' in row ? row.script : undefined;
+        if (typeof script === 'string' && script.trim()) {
+            saved.add(script.trim());
+        }
+    }
     const choices: Array<{ value: string; name: string; answers: boolean; note?: Translated }> = [];
     for (const [id, obj] of Object.entries(scripts)) {
         // global scripts have no triggers of their own: they are put in front of the other scripts
-        if (obj?.type === 'script' && !id.startsWith('script.js.global.')) {
+        if (obj?.type === 'script' && (!id.startsWith('script.js.global.') || saved.has(id))) {
             const folder = id.split('.').slice(2, -1);
-            const { name: title, enabled, source } = obj.common;
+            const title = obj.common?.name;
+            const source = obj.common?.source;
             const name = typeof title === 'string' && title ? title : id.split('.').pop() || id;
             choices.push({
                 value: id,
                 name: [...folder, name].join(' / '),
                 answers: typeof source === 'string' && source.includes('call.incoming'),
-                note: enabled ? undefined : STOPPED,
+                note: obj.common?.enabled ? undefined : STOPPED,
             });
         }
     }
-    const rows: unknown[] = Array.isArray(rules) ? rules : [];
-    for (const row of rows) {
-        const script = typeof row === 'object' && row && 'script' in row ? row.script : undefined;
-        const id = typeof script === 'string' ? script.trim() : '';
-        if (id && !choices.some(choice => choice.value === id)) {
-            choices.push({ value: id, name: id, answers: false, note: scripts[id] ? undefined : MISSING });
+    for (const id of saved) {
+        if (!choices.some(choice => choice.value === id)) {
+            choices.push({ value: id, name: id, answers: false, note: MISSING });
         }
     }
     choices.sort(
@@ -103,6 +109,6 @@ export function scriptChoices(scripts: Record<string, ioBroker.Object | null>, r
     );
     return [
         { value: '', label: EVERY },
-        ...choices.map(({ value, name, note }) => ({ value, label: note ? withNote(name, note) : name })),
+        ...choices.map(({ value, name, note }) => ({ value, label: note ? withNote(name, note) : { en: name } })),
     ];
 }

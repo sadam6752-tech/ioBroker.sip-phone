@@ -1451,7 +1451,8 @@ class SipPhone extends utils.Adapter {
                 answer(scriptChoices(scripts, this.config.incomingRules));
             } catch (e) {
                 this.log.debug(`${obj.command}: ${(e as Error).message}`);
-                answer([]);
+                // not a list: admin then shows a text field with the ID
+                answer({ error: (e as Error).message });
             }
             return;
         }
