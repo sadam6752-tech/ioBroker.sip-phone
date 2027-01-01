@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.2.4",
+        "version": "0.2.5",
         "news": {
+            "0.2.5": {
+                "en": "The script of a rule for incoming calls is chosen from a list, also without the expert mode of admin",
+                "de": "Das Skript einer Regel für eingehende Anrufe wird aus einer Liste gewählt, auch ohne den Expertenmodus des Admin",
+                "ru": "Скрипт правила для входящих вызовов выбирается из списка, в том числе без экспертного режима admin",
+                "pt": "O script de uma regra para chamadas recebidas é escolhido numa lista, também sem o modo especialista do admin",
+                "nl": "Het script van een regel voor inkomende oproepen wordt uit een lijst gekozen, ook zonder de expertmodus van admin",
+                "fr": "Le script d'une règle pour les appels entrants se choisit dans une liste, même sans le mode expert d'admin",
+                "it": "Lo script di una regola per le chiamate in arrivo si sceglie da un elenco, anche senza la modalità esperto di admin",
+                "es": "El script de una regla para llamadas entrantes se elige de una lista, también sin el modo experto de admin",
+                "pl": "Skrypt reguły dla połączeń przychodzących wybiera się z listy, także bez trybu eksperta w adminie",
+                "uk": "Скрипт правила для вхідних викликів вибирається зі списку, також без експертного режиму admin",
+                "zh-cn": "来电规则的脚本现在可从列表中选择，无需启用 admin 的专家模式"
+            },
             "0.2.4": {
                 "en": "Pauses use the timer method of the adapter base class; dependencies updated",
                 "de": "Pausen nutzen die Timer-Methode der Adapter-Basisklasse; Abhängigkeiten aktualisiert",
@@ -80,19 +93,6 @@
                 "pl": "Automatyczna sekretarka: powitanie, nagranie z tekstem, powiadomienie w Telegramie, odsłuch przez telefon (klawisz 3 po kodzie PIN); podziękowania dla ipod86",
                 "uk": "Автовідповідач: привітання, запис із текстом, сповіщення в Telegram, прослуховування телефоном (клавіша 3 після PIN); дякуємо ipod86",
                 "zh-cn": "电话答录机：问候语、录音及文字、Telegram 通知、通过电话收听（输入 PIN 后按 3 键）；感谢 ipod86"
-            },
-            "0.1.8": {
-                "en": "Phone conversations without AI: commands for devices through ioBroker.smart-text2command (German and English)",
-                "de": "Telefongespräche ohne KI: Gerätebefehle über ioBroker.smart-text2command (Deutsch und Englisch)",
-                "ru": "Разговоры по телефону без ИИ: команды устройствам через ioBroker.smart-text2command (немецкий и английский)",
-                "pt": "Conversas telefónicas sem IA: comandos para dispositivos através do ioBroker.smart-text2command (alemão e inglês)",
-                "nl": "Telefoongesprekken zonder AI: opdrachten voor apparaten via ioBroker.smart-text2command (Duits en Engels)",
-                "fr": "Conversations téléphoniques sans IA : commandes d'appareils via ioBroker.smart-text2command (allemand et anglais)",
-                "it": "Conversazioni telefoniche senza IA: comandi ai dispositivi tramite ioBroker.smart-text2command (tedesco e inglese)",
-                "es": "Conversaciones telefónicas sin IA: órdenes a dispositivos a través de ioBroker.smart-text2command (alemán e inglés)",
-                "pl": "Rozmowy telefoniczne bez AI: polecenia dla urządzeń przez ioBroker.smart-text2command (niemiecki i angielski)",
-                "uk": "Телефонні розмови без ШІ: команди пристроям через ioBroker.smart-text2command (німецька та англійська)",
-                "zh-cn": "无需 AI 的电话对话：通过 ioBroker.smart-text2command 控制设备（德语和英语）"
             }
         },
         "titleLang": {

@@ -451,7 +451,7 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.2.5 (2027-01-01)
 
 - (@Brainbug01) The script of a rule for incoming calls is chosen from a list, also without the expert mode of admin
 
@@ -472,20 +472,13 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 - (@sadam6752-tech) Voice menus: the column PIN of a rule with a script is no longer ignored, the PIN is asked before the menu; for a menu that everybody may use, switch it off in the rule
 - (@ipod86, @sadam6752-tech) README: a complete voice menu in Blockly and as a script
 
-### 0.2.0 (2026-12-26)
-
-- (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net
-- (@ipod86) Encryption: SIP over TLS and the audio over SRTP; tested with dus.net
-- (@ipod86) Voice menus: incoming calls routed by a script, putting through, listening to the answering machine; own Blockly category Phone; a call rings at least 1 s before a script answers it (Telekom)
-- (@sadam6752-tech) Rules for incoming calls and contacts can be switched off with a checkbox, the language is chosen from a list
-
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
 ## License
 
 MIT License
 
-Copyright (c) 2026 sadam6752-tech <sadam6752@gmail.com>
+Copyright (c) 2026-2027 sadam6752-tech <sadam6752@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

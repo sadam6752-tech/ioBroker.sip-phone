@@ -1,5 +1,12 @@
 # Older changes
 
+### 0.2.0 (2026-12-26)
+
+- (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net
+- (@ipod86) Encryption: SIP over TLS and the audio over SRTP; tested with dus.net
+- (@ipod86) Voice menus: incoming calls routed by a script, putting through, listening to the answering machine; own Blockly category Phone; a call rings at least 1 s before a script answers it (Telekom)
+- (@sadam6752-tech) Rules for incoming calls and contacts can be switched off with a checkbox, the language is chosen from a list
+
 ### 0.1.9 (2026-12-24)
 
 - (@ipod86) Answering machine: answers after a ring time, greeting or AI agent, recording with text, list in states, notice to Telegram
