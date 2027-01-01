@@ -265,9 +265,10 @@ while the scripts are stopped. A connected call without commands for 60 s is hun
 
 The column **Script** of the rule chooses the script that gets the call: only the trigger of that script reacts, so the
 settings show which script answers which callers, and several scripts can use the same instance for different callers.
-The list shows the scripts with the trigger first and marks stopped and deleted ones; while the instance is stopped, the
-field holds the ID of the script. When the chosen script is deleted or stopped, a warning is logged and the default
-action applies at once. Without a script, every script with the trigger of the instance reacts.
+The list shows the scripts with the trigger **when a call comes in** (state `call.incoming`) and marks stopped and
+deleted ones; while the instance is stopped, the field holds the ID of the script. When the chosen script is deleted or
+stopped, a warning is logged and the default action applies at once. Without a script, every script with the trigger of
+the instance reacts.
 
 The column **PIN** of the rule (on by default) protects the whole menu: when the script answers, the caller first types the
 agent PIN, and the first block goes on only after it. A wrong PIN ends the call; the agent and the answering machine do

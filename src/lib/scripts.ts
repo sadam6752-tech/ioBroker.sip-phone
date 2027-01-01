@@ -34,17 +34,17 @@ const MISSING: Translated = {
 };
 
 const EVERY: Translated = {
-    en: 'every script with the trigger',
-    de: 'jedes Skript mit dem Trigger',
-    ru: 'каждый скрипт с триггером',
-    pt: 'todos os scripts com o gatilho',
-    nl: 'elk script met de trigger',
-    fr: 'chaque script avec le déclencheur',
-    it: 'ogni script con il trigger',
-    es: 'todos los scripts con el disparador',
-    pl: 'każdy skrypt z wyzwalaczem',
-    uk: 'кожен скрипт із тригером',
-    'zh-cn': '所有带触发器的脚本',
+    en: 'all scripts with "when a call comes in"',
+    de: 'alle Skripte mit „bei eingehendem Anruf“',
+    ru: 'все скрипты с триггером входящего вызова',
+    pt: 'todos os scripts com o gatilho de chamada recebida',
+    nl: 'alle scripts met de trigger voor inkomende oproepen',
+    fr: "tous les scripts avec le déclencheur d'appel entrant",
+    it: 'tutti gli script con il trigger di chiamata in arrivo',
+    es: 'todos los scripts con el disparador de llamada entrante',
+    pl: 'wszystkie skrypty z wyzwalaczem połączenia przychodzącego',
+    uk: 'усі скрипти з тригером вхідного виклику',
+    'zh-cn': '所有带来电触发器的脚本',
 };
 
 export interface ScriptChoice {
@@ -63,12 +63,14 @@ function withNote(name: string, note: Translated): Translated {
     return label;
 }
 
+/** The trigger of the Blockly block, of JavaScript and of a regular expression for the ID */
+const TRIGGER = /call\\?\.incoming/;
+
 /**
- * The list for the column "Script": ID, folder and name of every script, never its source.
+ * The list for the column "Script": ID, folder and name, never the source.
  *
- * The scripts that react to call.incoming come first. The others follow, because a script
- * can also build the ID of the state. A script of a saved rule that was deleted stays in the list, so the rule still
- * shows it.
+ * Only scripts that react to call.incoming can answer a call, so the others are left out. The script of a saved rule
+ * always stays in the list, also when it was deleted, so the rule still shows it.
  *
  * @param scripts - The objects of the type script by ID
  * @param rules - The saved rules for incoming calls
@@ -82,31 +84,28 @@ export function scriptChoices(scripts: Record<string, ioBroker.Object | null>, r
             saved.add(script.trim());
         }
     }
-    const choices: Array<{ value: string; name: string; answers: boolean; note?: Translated }> = [];
+    const choices: Array<{ value: string; name: string; note?: Translated }> = [];
     for (const [id, obj] of Object.entries(scripts)) {
+        const source = obj?.type === 'script' ? obj.common?.source : undefined;
         // global scripts have no triggers of their own: they are put in front of the other scripts
-        if (obj?.type === 'script' && (!id.startsWith('script.js.global.') || saved.has(id))) {
+        const answers = typeof source === 'string' && TRIGGER.test(source) && !id.startsWith('script.js.global.');
+        if (obj?.type === 'script' && (answers || saved.has(id))) {
             const folder = id.split('.').slice(2, -1);
             const title = obj.common?.name;
-            const source = obj.common?.source;
             const name = typeof title === 'string' && title ? title : id.split('.').pop() || id;
             choices.push({
                 value: id,
                 name: [...folder, name].join(' / '),
-                answers: typeof source === 'string' && source.includes('call.incoming'),
                 note: obj.common?.enabled ? undefined : STOPPED,
             });
         }
     }
     for (const id of saved) {
         if (!choices.some(choice => choice.value === id)) {
-            choices.push({ value: id, name: id, answers: false, note: MISSING });
+            choices.push({ value: id, name: id, note: MISSING });
         }
     }
-    choices.sort(
-        (a, b) =>
-            Number(b.answers) - Number(a.answers) || a.name.localeCompare(b.name) || a.value.localeCompare(b.value),
-    );
+    choices.sort((a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value));
     return [
         { value: '', label: EVERY },
         ...choices.map(({ value, name, note }) => ({ value, label: note ? withNote(name, note) : { en: name } })),

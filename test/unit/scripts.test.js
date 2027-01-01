@@ -3,19 +3,21 @@
 const assert = require('node:assert/strict');
 const { scriptChoices } = require('../../build/lib/scripts');
 
+const TRIGGER = "on({ id: 'sip-phone.0.call.incoming', change: 'any', ack: true }, async (obj) => {});";
+
 const script = (name, enabled = true) => ({
     type: 'script',
-    common: { name, enabled, expert: true, source: 'SOURCE_MARKER' },
+    common: { name, enabled, expert: true, source: `/* SOURCE_MARKER */ ${TRIGGER}` },
     native: {},
 });
 const byId = choices => Object.fromEntries(choices.map(({ value, label }) => [value, label]));
 
 describe('Scripts to choose from in the rules for incoming calls', () => {
-    it('starts with the empty entry: every script with the trigger', () => {
+    it('starts with the empty entry: all scripts with the trigger', () => {
         const choices = scriptChoices({}, undefined);
         assert.equal(choices.length, 1);
         assert.equal(choices[0].value, '');
-        assert.equal(choices[0].label.en, 'every script with the trigger');
+        assert.equal(choices[0].label.en, 'all scripts with "when a call comes in"');
     });
 
     it('shows folder and name, sorted, never as a plain text that admin would translate', () => {
@@ -36,18 +38,22 @@ describe('Scripts to choose from in the rules for incoming calls', () => {
         );
     });
 
-    it('puts the scripts that react to call.incoming first', () => {
-        const menu = script('Menu', false);
-        menu.common.source = "on({ id: 'sip-phone.0.call.incoming', change: 'any', ack: true }, async (obj) => {});";
-        const choices = scriptChoices(
-            { 'script.js.A': script('A'), 'script.js.Z.Menu': menu, 'script.js.B': script('B') },
-            [],
-        );
+    it('leaves out the scripts without the trigger, unless a rule names one', () => {
+        const withSource = source => ({ ...script('X'), common: { name: 'X', enabled: true, source } });
+        const scripts = {
+            'script.js.Trigger': withSource(TRIGGER),
+            'script.js.Variable': withSource('on(`${phone}.call.incoming`, obj => {});'),
+            'script.js.Regex': withSource('on(/^sip-phone\\.\\d\\.call\\.incoming$/, obj => {});'),
+            'script.js.Other': withSource("on('sip-phone.0.call.state', obj => {});"),
+            'script.js.Empty': withSource(''),
+            'script.js.Saved': withSource(''),
+        };
         assert.deepEqual(
-            choices.map(({ value }) => value),
-            ['', 'script.js.Z.Menu', 'script.js.A', 'script.js.B'],
+            scriptChoices(scripts, [{ script: 'script.js.Saved' }])
+                .map(({ value }) => value)
+                .sort(),
+            ['', 'script.js.Regex', 'script.js.Saved', 'script.js.Trigger', 'script.js.Variable'],
         );
-        assert.ok(!JSON.stringify(choices).includes('call.incoming'));
     });
 
     it('takes the end of the ID when the script has no name as text', () => {
@@ -88,7 +94,7 @@ describe('Scripts to choose from in the rules for incoming calls', () => {
     it('marks a stopped global script of a rule and survives a script without common', () => {
         const choices = scriptChoices(
             { 'script.js.global.Helpers': script('Helpers', false), 'script.js.Broken': { type: 'script' } },
-            [{ script: 'script.js.global.Helpers' }],
+            [{ script: 'script.js.global.Helpers' }, { script: 'script.js.Broken' }],
         );
         assert.deepEqual(
             choices.slice(1).map(({ label }) => label.en),
