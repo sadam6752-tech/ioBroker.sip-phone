@@ -5,8 +5,8 @@ const dgram = require('node:dgram');
 const { DtmfDetector, KeyFilter } = require('../../build/lib/audio/dtmf');
 const { concat } = require('../../build/lib/audio/pcm');
 const g711 = require('../../build/lib/audio/g711');
-const { G722Encoder } = require('../../build/lib/audio/g722');
-const { Up2 } = require('../../build/lib/audio/resample');
+const { G722Decoder, G722Encoder } = require('../../build/lib/audio/g722');
+const { Down2, Up2 } = require('../../build/lib/audio/resample');
 const { RtpSession } = require('../../build/lib/rtp');
 const { SrtpContext, newKeySalt } = require('../../build/lib/srtp');
 const { askPin } = require('../../build/lib/pin');
@@ -47,6 +47,34 @@ function noise(ms, level) {
 const mix = (a, b) => a.map((v, i) => v + (b[i] || 0));
 const keysOf = pcm => new DtmfDetector().push(pcm).join('');
 
+/**
+ * The tone of a key as a FRITZ!Box sends it from a mobile phone on a G.722 line: 90 ms, the level falls from about 8000
+ * to 2400, the low tone is at first much stronger, and a part of the energy lies beside the two tones.
+ */
+function mobileKey(k, { twist = 17, beside = 0.18 } = {}) {
+    const row = ROWS.findIndex(r => r.includes(k));
+    const low = [697, 770, 852, 941][row];
+    const high = [1209, 1336, 1477][ROWS[row].indexOf(k)];
+    return Int16Array.from({ length: 720 }, (_, i) => {
+        const part = i / 720;
+        const level = 8000 * (2400 / 8000) ** part * Math.SQRT2;
+        const highLevel = 10 ** (-(twist + (4 - twist) * Math.min(1, part * 1.5)) / 20);
+        const wave = hz => Math.sin((2 * Math.PI * hz * i) / 8000);
+        const other = Math.sqrt(beside / (1 - beside) / 2) * (wave(560) + wave(1060));
+        return Math.round((level * (wave(low) + highLevel * wave(high) + other)) / Math.sqrt(1 + highLevel ** 2));
+    });
+}
+
+/** 8 kHz samples after a G.722 line */
+function overG722(pcm) {
+    const [up, down, encoder, decoder] = [new Up2(), new Down2(), new G722Encoder(), new G722Decoder()];
+    const out = new Int16Array(pcm.length - (pcm.length % 160));
+    for (let i = 0; i < out.length; i += 160) {
+        out.set(down.push(decoder.decode(encoder.encode(up.push(pcm.subarray(i, i + 160))))), i);
+    }
+    return out;
+}
+
 /** Keys with a pause after each */
 const typed = (text, pause = 200, ms = 100) =>
     concat(silence(200), ...[...text].flatMap(k => [key(k, ms), silence(pause)]));
@@ -72,6 +100,46 @@ describe('DTMF tones in the audio', () => {
             assert.equal(at(key('5', 100, 2500, 5000)), '5');
             assert.equal(at(mix(key('5'), noise(100, 2000))), '5');
         }
+    });
+
+    it('recognizes the fading, uneven tones of a mobile phone on a G.722 line', () => {
+        const all = '1234567890*#';
+        for (const twist of [15, 17, 19]) {
+            const pcm = concat(silence(200), ...[...all].flatMap(k => [mobileKey(k, { twist }), silence(200)]));
+            for (let shift = 0; shift < 160; shift += 16) {
+                const line = concat(new Int16Array(shift), pcm);
+                assert.equal(keysOf(overG722(line)), all, `G.722, ${twist} dB, ${shift} samples later`);
+                assert.equal(keysOf(g711.decode(g711.encode(line, 'PCMA'), 'PCMA')), all, `PCMA, ${twist} dB`);
+            }
+        }
+    });
+
+    it('recognizes a low tone that stays much stronger, and a clear tone of 45 ms', () => {
+        const tone = (low, high, samples) =>
+            Int16Array.from({ length: samples }, (_, i) => {
+                const wave = (hz, amp) => amp * Math.sin((2 * Math.PI * hz * i) / 8000);
+                return Math.round(wave(770, low) + wave(1336, high));
+            });
+        for (let shift = 0; shift < 160; shift += 8) {
+            const at = pcm => keysOf(concat(new Int16Array(800 + shift), pcm, silence(200)));
+            assert.equal(at(tone(8000, 8000 / 10 ** (17 / 20), 720)), '5', `17 dB, ${shift} samples later`);
+            assert.equal(at(tone(5000, 5000, 360)), '5', `45 ms, ${shift} samples later`);
+        }
+    });
+
+    it('lost packets of 60 ms separate the same key, 40 ms do not', () => {
+        const count = lost => {
+            const detector = new DtmfDetector();
+            const first = detector.push(mobileKey('7', { twist: 0, beside: 0 }).subarray(0, 640));
+            detector.skip(lost);
+            return [...first, ...detector.push(mobileKey('7', { twist: 0, beside: 0 }).subarray(0, 640))].join('');
+        };
+        assert.equal(count(480), '77');
+        assert.equal(count(320), '7');
+    });
+
+    it('does not take a tone that is both short and unclear', () => {
+        assert.equal(keysOf(concat(silence(100), mobileKey('5', { beside: 0.22 }).subarray(0, 320), silence(100))), '');
     });
 
     it('takes any packet size', () => {

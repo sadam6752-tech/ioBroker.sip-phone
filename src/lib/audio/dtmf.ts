@@ -1,26 +1,30 @@
 /*
  * DTMF tones in the audio itself (in-band): some lines send only the first key of a mobile phone as SIP INFO and the
- * others as tones. Goertzel filters on 20 ms frames; a key counts when its two tones hold nearly all the energy of
- * two frames in a row. Speech hardly ever does that: no key in 2 hours of read speech, also through the codec of
- * mobile phones.
+ * others as tones. Goertzel filters on frames of 20 ms, one every 10 ms. A key counts when its two tones hold nearly
+ * all the energy of 40 ms, or most of the energy of 50 ms: on a G.722 line the tones of a mobile phone fade and begin
+ * with a much weaker high tone. Speech hardly ever does that: no key in 16 hours of read German and 2 hours of read
+ * English, as A-law and as G.722.
  */
 
 const RATE = 8000;
 const FRAME = 160; // 20 ms
+const STEP = 80; // 10 ms: each frame has one half in common with the next
 const LOW = [697, 770, 852, 941];
 const HIGH = [1209, 1336, 1477];
 const KEYS = ['123', '456', '789', '*0#'];
 
-/** Both tones together hold at least this part of the energy of a frame */
-const MIN_SHARE = 0.85;
 /** Mean square of the quietest frame that is looked at (about -44 dBFS) */
 const MIN_POWER = 200 * 200;
-/** One tone may be at most this much stronger than the other (10 dB) */
-const MAX_TWIST = 10;
-/** Frames in a row until a key counts */
-const ON_FRAMES = 2;
-/** Frames without the tone until the same key can count again: a shorter dropout (lost packets) does not repeat it */
-const OFF_FRAMES = 3;
+/** A clear frame: both tones together hold at least this part of the energy, and none is more than 10 dB stronger */
+const CLEAR = { share: 0.85, lowTwist: 10, highTwist: 10 };
+/** A frame that may belong to a tone: the low tone may be up to 20 dB stronger */
+const WEAK = { share: 0.75, lowTwist: 100, highTwist: 10 };
+/** Clear frames in a row until a key counts (40 ms) */
+const ON_CLEAR = 3;
+/** Clear or weak frames in a row until a key counts (50 ms) */
+const ON_WEAK = 4;
+/** Frames without the tone until the same key can count again (about 50 ms): a shorter dropout does not repeat it */
+const OFF_FRAMES = 6;
 
 /** Energy of one frequency in a frame, in the unit of the sum of the squared samples */
 function goertzel(frame: Int16Array, freq: number): number {
@@ -48,6 +52,14 @@ function strongest(frame: Int16Array, freqs: number[]): { index: number; energy:
     return { index, energy };
 }
 
+interface Heard {
+    /** The key in a frame, '' = none */
+    key: string;
+    clear: boolean;
+}
+
+const NOTHING: Heard = { key: '', clear: false };
+
 /** Finds the keys 0-9 * # in 8 kHz samples. */
 export class DtmfDetector {
     private readonly frame = new Int16Array(FRAME);
@@ -55,6 +67,7 @@ export class DtmfDetector {
     private candidate = '';
     private candidateAt = 0;
     private seen = 0;
+    private seenClear = 0;
     private missing = 0;
     /** The key whose tone is on, '' = none */
     active = '';
@@ -84,8 +97,9 @@ export class DtmfDetector {
             this.filled += n;
             pos += n;
             if (this.filled === FRAME) {
-                this.filled = 0;
                 const key = this.next(this.classify(this.frame));
+                this.frame.copyWithin(0, STEP);
+                this.filled = FRAME - STEP;
                 if (key) {
                     keys.push(key);
                 }
@@ -97,32 +111,29 @@ export class DtmfDetector {
     /** Samples are missing in the audio: lost packets, or a pause for which nothing was sent. */
     skip(samples: number): void {
         this.filled = 0;
-        for (let i = Math.min(OFF_FRAMES, Math.round(samples / FRAME)); i > 0; i--) {
-            this.next('');
+        for (let i = Math.min(OFF_FRAMES, Math.round(samples / STEP)); i > 0; i--) {
+            this.next(NOTHING);
         }
     }
 
-    /** The key in one frame, or '' */
-    private classify(frame: Int16Array): string {
+    private classify(frame: Int16Array): Heard {
         let total = 0;
         for (let i = 0; i < frame.length; i++) {
             total += frame[i] * frame[i];
         }
         if (total < MIN_POWER * frame.length) {
-            return '';
+            return NOTHING;
         }
         const low = strongest(frame, LOW);
         const high = strongest(frame, HIGH);
-        if (low.energy + high.energy < MIN_SHARE * total) {
-            return '';
-        }
-        if (low.energy > MAX_TWIST * high.energy || high.energy > MAX_TWIST * low.energy) {
-            return '';
-        }
-        return KEYS[low.index][high.index];
+        const within = (limit: typeof CLEAR): boolean =>
+            low.energy + high.energy >= limit.share * total &&
+            low.energy <= limit.lowTwist * high.energy &&
+            high.energy <= limit.highTwist * low.energy;
+        return within(WEAK) ? { key: KEYS[low.index][high.index], clear: within(CLEAR) } : NOTHING;
     }
 
-    private next(key: string): string {
+    private next({ key, clear }: Heard): string {
         if (this.active) {
             // the tone goes on until it is missing for some frames: a disturbed frame does not repeat the key
             this.missing = key === this.active ? 0 : this.missing + 1;
@@ -133,12 +144,14 @@ export class DtmfDetector {
         if (!key || key !== this.candidate) {
             this.candidate = key;
             this.seen = 0;
+            this.seenClear = 0;
             this.candidateAt = this.at;
         }
         if (key) {
             this.seen++;
+            this.seenClear = clear ? this.seenClear + 1 : 0;
         }
-        if (!this.active && key && this.seen >= ON_FRAMES) {
+        if (!this.active && key && (this.seen >= ON_WEAK || this.seenClear >= ON_CLEAR)) {
             this.active = key;
             this.missing = 0;
             this.since = this.candidateAt;

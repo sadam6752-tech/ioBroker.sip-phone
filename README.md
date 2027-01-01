@@ -486,6 +486,10 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
+### **WORK IN PROGRESS**
+
+- (@Brainbug01) Key tones in the audio: the keys of a mobile phone are recognized on a line with the codec G.722 too
+
 ### 0.3.0 (2027-01-01)
 
 - (@sadam6752-tech) Alarms without a script: a table calls people when a state meets a condition
