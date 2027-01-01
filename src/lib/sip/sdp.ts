@@ -1,10 +1,10 @@
 /*
- * The part of SDP (RFC 4566, offer/answer RFC 3264) an audio phone needs: one audio stream, G.711 and
+ * The part of SDP (RFC 4566, offer/answer RFC 3264) an audio phone needs: one audio stream, G.711, G.722 and
  * telephone-event (RFC 4733). The FRITZ!Box offers G.722, PCMA, PCMU, 16 kHz G.711 variants and telephone-event and
  * answers an offer with PCMA (stage 0).
  */
 
-export type CodecName = 'PCMA' | 'PCMU';
+export type CodecName = 'PCMA' | 'PCMU' | 'G722';
 
 export const CODECS: Record<
     CodecName,
@@ -15,6 +15,8 @@ export const CODECS: Record<
 > = {
     PCMA: { pt: 8, rate: 8000 },
     PCMU: { pt: 0, rate: 8000 },
+    // 16 kHz audio, but the clock in SDP and RTP is 8000 (RFC 3551 4.5.2)
+    G722: { pt: 9, rate: 8000 },
 };
 
 export interface MediaInfo {
@@ -184,10 +186,18 @@ export function parseSdp(sdp: string): MediaInfo | null {
  */
 export function pickCodec(remote: MediaInfo, ours: CodecName[]): Codec | null {
     for (const f of remote.formats) {
-        const name = f.name.toUpperCase();
-        if ((name === 'PCMA' || name === 'PCMU') && ours.includes(name) && f.rate === 8000) {
+        const name = f.name.toUpperCase() as CodecName;
+        if (ours.includes(name) && f.rate === 8000) {
             return { name, pt: f.pt };
         }
     }
     return null;
+}
+
+/**
+ * The codecs of an answer: the chosen one first (the other side sends with it), then ours that were offered too.
+ */
+export function answerCodecs(remote: MediaInfo, ours: CodecName[], chosen: CodecName): CodecName[] {
+    const offered = new Set(remote.formats.filter(f => f.rate === 8000).map(f => f.name.toUpperCase()));
+    return [chosen, ...ours.filter(c => c !== chosen && offered.has(c))];
 }

@@ -46,7 +46,7 @@ describe('speech over a server', () => {
             { provider: 'openrouter', apiKey: 'k', fetchImpl: f },
             { text: 'Hallo', language: 'de' },
         );
-        assert.equal(pcm.length, 8000);
+        assert.equal(pcm.length, 16_000);
         const speech = f.calls.find(c => c.url.endsWith('/audio/speech'));
         assert.equal(speech.url, 'https://openrouter.ai/api/v1/audio/speech');
         const body = JSON.parse(speech.init.body);
@@ -60,7 +60,7 @@ describe('speech over a server', () => {
             { provider: 'openrouter', apiKey: 'k', voice: 'Max', fetchImpl: g },
             { text: 'Hallo' },
         );
-        assert.equal(pcm16.length, 8000);
+        assert.equal(pcm16.length, 16_000);
     });
 
     it('a locale voice is taken only for its language, else the first of the model for the language', async () => {
@@ -78,13 +78,13 @@ describe('speech over a server', () => {
     });
 
     it('a compatible server is asked for WAV at its own address', async () => {
-        const wav = toWav(new Int16Array(8000));
+        const wav = toWav(new Int16Array(16_000));
         const f = fakeFetch(wav, { type: 'audio/wav' });
         const pcm = await serverSynthesize(
             { provider: 'openai', url: 'http://10.0.0.5:8000/v1/', fetchImpl: f },
             { text: 'Hello', language: 'en' },
         );
-        assert.equal(pcm.length, 8000);
+        assert.equal(pcm.length, 16_000);
         const speech = f.calls[0];
         assert.equal(speech.url, 'http://10.0.0.5:8000/v1/audio/speech');
         const body = JSON.parse(speech.init.body);
@@ -135,5 +135,23 @@ describe('models of a speech recognition server', () => {
             'whisper-1',
             'gpt-4o-transcribe',
         ]);
+    });
+});
+
+describe('A speech server that hangs', () => {
+    it('is given up after timeoutMs', async () => {
+        const f = (url, o) =>
+            new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(o.signal.reason)));
+        const keepAlive = setTimeout(() => undefined, 2000); // the timer of AbortSignal does not hold the process
+        const begin = Date.now();
+        await assert.rejects(
+            serverSynthesize(
+                { provider: 'openai', url: 'http://x/v1', voice: 'a', timeoutMs: 50, fetchImpl: f },
+                { text: 'x' },
+            ),
+            /timeout/,
+        );
+        clearTimeout(keepAlive);
+        assert.ok(Date.now() - begin < 1500);
     });
 });

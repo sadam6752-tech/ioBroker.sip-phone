@@ -1,6 +1,6 @@
 /*
  * Cache of synthesized speech: a voice alarm says the same text again and again (every repetition, every number of
- * the escalation list, every new alarm), and the TTS of voice.0 takes a second or more per text. The finished 8 kHz
+ * the escalation list, every new alarm), and the TTS of voice.0 takes a second or more per text. The finished
  * samples are kept in memory, the least recently used are dropped first. Two requests for the same text while it is
  * being synthesized share one synthesis; a failed one is not kept.
  */
@@ -24,11 +24,11 @@ export class TtsCache {
 
     /**
      * @param maxEntries - Texts kept at most
-     * @param maxBytes - Memory for the samples at most (2 bytes per sample, 16 000 bytes per second)
+     * @param maxBytes - Memory for the samples at most (2 bytes per sample, 32 000 bytes per second)
      */
     constructor(
         private readonly maxEntries = 50,
-        private readonly maxBytes = 16 * 1024 * 1024,
+        private readonly maxBytes = 32 * 1024 * 1024,
     ) {}
 
     static keyOf(k: TtsKey): string {

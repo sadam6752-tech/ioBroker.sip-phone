@@ -158,8 +158,9 @@ export function captureAudio(call: Call, maxSec: number): { stop(): Int16Array }
  */
 export function speechMsOf(pcm: Int16Array): number {
     const vad = recordingVad();
-    for (let i = 0; i + 160 <= pcm.length; i += 160) {
-        vad.push(pcm.subarray(i, i + 160));
+    const frame = RATE / 50; // 20 ms
+    for (let i = 0; i + frame <= pcm.length; i += frame) {
+        vad.push(pcm.subarray(i, i + frame));
     }
     return vad.speechMs;
 }

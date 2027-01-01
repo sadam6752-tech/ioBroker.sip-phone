@@ -2,8 +2,6 @@
  * G.711 A-law (PCMA, payload 8) and µ-law (PCMU, payload 0), ITU-T G.711. Encoders work on 16-bit signed PCM.
  */
 
-import type { CodecName } from '../sip/sdp';
-
 const SEG_AEND = [0x1f, 0x3f, 0x7f, 0xff, 0x1ff, 0x3ff, 0x7ff, 0xfff];
 
 /**
@@ -76,7 +74,7 @@ export function ulawToLinear(byte: number): number {
 /**
  * Encodes samples.
  */
-export function encode(pcm: Int16Array, codec: CodecName): Buffer {
+export function encode(pcm: Int16Array, codec: 'PCMA' | 'PCMU'): Buffer {
     const out = Buffer.alloc(pcm.length);
     const f = codec === 'PCMU' ? linearToUlaw : linearToAlaw;
     for (let i = 0; i < pcm.length; i++) {
@@ -88,7 +86,7 @@ export function encode(pcm: Int16Array, codec: CodecName): Buffer {
 /**
  * Decodes bytes.
  */
-export function decode(data: Buffer, codec: CodecName): Int16Array {
+export function decode(data: Buffer, codec: 'PCMA' | 'PCMU'): Int16Array {
     const out = new Int16Array(data.length);
     const f = codec === 'PCMU' ? ulawToLinear : alawToLinear;
     for (let i = 0; i < data.length; i++) {

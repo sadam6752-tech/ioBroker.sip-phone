@@ -1,12 +1,14 @@
 /*
- * Audio for the phone line: 8 kHz, mono, 16-bit. A WAV (TTS of voice.0, or a file) is read here; any other
- * format goes through ffmpeg. Resampling is linear with a simple low-pass before downsampling, which is enough for
- * speech on a narrow-band phone line (300–3400 Hz).
+ * Audio of the adapter: 16 kHz, mono, 16-bit, whatever the codec of the call is (G.722 carries it as it is, for G.711
+ * the RTP stream converts it to 8 kHz). A WAV (TTS of voice.0, or a file) is read here; any other format goes through
+ * ffmpeg.
  */
 
 import { spawn } from 'node:child_process';
+import { resample } from './resample';
 
-export const RATE = 8000;
+/** Samples per second of all audio in the adapter */
+export const RATE = 16000;
 
 /**
  * Reads a PCM WAV file (8/16/24/32-bit integer or 32/64-bit float, any rate, any channels) as mono -1…1.
@@ -76,44 +78,20 @@ export function parseWav(buf: Buffer): { samples: Float32Array; rate: number } {
 }
 
 /**
- * Converts mono samples -1…1 to 8 kHz 16-bit samples, with a gain in dB.
+ * Converts mono samples -1…1 to 16 kHz 16-bit samples, with a gain in dB.
  */
 export function toPhone(samples: Float32Array, rate: number, gainDb = 0): Int16Array {
-    let src = samples;
-    if (rate > RATE) {
-        // moving average over the decimation ratio: a crude low-pass against aliasing
-        const width = Math.max(1, Math.round(rate / RATE));
-        if (width > 1) {
-            const f = new Float32Array(src.length);
-            let acc = 0;
-            for (let i = 0; i < src.length; i++) {
-                acc += src[i];
-                if (i >= width) {
-                    acc -= src[i - width];
-                }
-                f[i] = acc / Math.min(i + 1, width);
-            }
-            src = f;
-        }
-    }
-    const n = Math.floor((src.length * RATE) / rate);
-    const out = new Int16Array(n);
+    const src = resample(samples, rate, RATE);
+    const out = new Int16Array(src.length);
     const gain = Math.pow(10, gainDb / 20);
-    const step = rate / RATE;
-    for (let i = 0; i < n; i++) {
-        const x = i * step;
-        const i0 = Math.floor(x);
-        const frac = x - i0;
-        const a = src[i0] || 0;
-        const b = src[Math.min(i0 + 1, src.length - 1)] || 0;
-        const v = (a + (b - a) * frac) * gain;
-        out[i] = Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
+    for (let i = 0; i < out.length; i++) {
+        out[i] = Math.max(-32768, Math.min(32767, Math.round(src[i] * gain * 32767)));
     }
     return out;
 }
 
 /**
- * Decodes any audio file with ffmpeg to 8 kHz mono.
+ * Decodes any audio file with ffmpeg to 16 kHz mono.
  */
 export function decodeWithFfmpeg(input: Buffer, ffmpeg: string, timeoutMs = 30_000): Promise<Int16Array> {
     return new Promise((resolve, reject) => {
@@ -128,7 +106,7 @@ export function decodeWithFfmpeg(input: Buffer, ffmpeg: string, timeoutMs = 30_0
             '-ac',
             '1',
             '-ar',
-            '8000',
+            String(RATE),
             'pipe:1',
         ];
         const p = spawn(ffmpeg || 'ffmpeg', args, {
@@ -143,8 +121,8 @@ export function decodeWithFfmpeg(input: Buffer, ffmpeg: string, timeoutMs = 30_0
         p.stdout.on('data', (d: Buffer) => {
             parts.push(d);
             size += d.length;
-            if (size > 20 * 1024 * 1024) {
-                p.kill('SIGKILL'); // about 20 minutes at 8 kHz: no phone message is that long
+            if (size > 40 * 1024 * 1024) {
+                p.kill('SIGKILL'); // about 20 minutes: no phone message is that long
             }
         });
         p.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-500)));
@@ -169,7 +147,7 @@ export function decodeWithFfmpeg(input: Buffer, ffmpeg: string, timeoutMs = 30_0
 }
 
 /**
- * 8 kHz samples to an MP3 file with ffmpeg (messages of the answering machine for a messenger).
+ * 16 kHz samples to an MP3 file with ffmpeg (messages of the answering machine for a messenger).
  */
 export function encodeMp3WithFfmpeg(pcm: Int16Array, ffmpeg: string, timeoutMs = 60_000): Promise<Buffer> {
     return new Promise((resolve, reject) => {
@@ -180,7 +158,7 @@ export function encodeMp3WithFfmpeg(pcm: Int16Array, ffmpeg: string, timeoutMs =
             '-f',
             's16le',
             '-ar',
-            '8000',
+            String(RATE),
             '-ac',
             '1',
             '-i',
@@ -219,7 +197,7 @@ export function encodeMp3WithFfmpeg(pcm: Int16Array, ffmpeg: string, timeoutMs =
 }
 
 /**
- * Any audio to 8 kHz: WAV directly, the rest with ffmpeg.
+ * Any audio to 16 kHz: WAV directly, the rest with ffmpeg.
  */
 export async function decodeAudio(buf: Buffer, opts: { ffmpeg?: string; gainDb?: number } = {}): Promise<Int16Array> {
     if (buf.length >= 12 && buf.toString('latin1', 0, 4) === 'RIFF') {

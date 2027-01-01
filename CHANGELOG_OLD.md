@@ -1,5 +1,10 @@
 # Older changes
 
+### 0.2.1 (2026-12-26)
+
+- (@sadam6752-tech) Voice menus: the column PIN of a rule with a script is no longer ignored, the PIN is asked before the menu; for a menu that everybody may use, switch it off in the rule
+- (@ipod86, @sadam6752-tech) README: a complete voice menu in Blockly and as a script
+
 ### 0.2.0 (2026-12-26)
 
 - (@ipod86) Online SIP providers: SIP domain and authentication name, servers from DNS SRV, registration time of the provider; Record-Route; a call offered twice to the same account and keys of the Telekom; tested with the Telekom, Linphone and dus.net

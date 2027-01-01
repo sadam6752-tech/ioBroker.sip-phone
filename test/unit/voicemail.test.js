@@ -37,15 +37,15 @@ async function waitFor(test, ms = 5000) {
 /** 20 ms frames of a signal */
 function frames(pcm) {
     const out = [];
-    for (let i = 0; i + 160 <= pcm.length; i += 160) {
-        out.push(pcm.subarray(i, i + 160));
+    for (let i = 0; i + 320 <= pcm.length; i += 320) {
+        out.push(pcm.subarray(i, i + 320));
     }
     return out;
 }
 
 /** Low noise like a phone line */
 function noise(ms, level = 60) {
-    const out = new Int16Array(ms * 8);
+    const out = new Int16Array(ms * 16);
     for (let i = 0; i < out.length; i++) {
         out[i] = Math.round((Math.random() * 2 - 1) * level);
     }
@@ -59,7 +59,7 @@ function fakeCall() {
     call.number = '0301234';
     call.state = 'connected';
     call.rtp = new EventEmitter();
-    call.rtp.play = async pcm => sleep(Math.min(100, pcm.length / 8));
+    call.rtp.play = async pcm => sleep(Math.min(100, pcm.length / 16));
     call.rtp.stopPlaying = () => undefined;
     call.hangups = 0;
     call.hangup = async () => {
@@ -150,7 +150,7 @@ describe('Answering machine: messages', () => {
     });
 
     it('the beep is about 650 ms', () => {
-        const ms = beep().length / 8;
+        const ms = beep().length / 16;
         assert.ok(ms > 600 && ms < 700, `${ms} ms`);
     });
 });
@@ -162,7 +162,7 @@ describe('Answering machine: recording', () => {
         call.feed(new Int16Array([...noise(500), ...tone(300, 2000), ...noise(5000)]));
         const r = await rec;
         assert.ok(r.speechMs >= 2000, `${r.speechMs} ms speech`);
-        const ms = r.pcm.length / 8;
+        const ms = r.pcm.length / 16;
         // 0.5 s before, 2 s speech, the VAD pause (1 s) and one second kept
         assert.ok(ms >= 3000 && ms <= 5000, `${ms} ms`);
         assert.equal(call.rtp.listenerCount('audio'), 0);
@@ -170,7 +170,7 @@ describe('Answering machine: recording', () => {
 
     it('keeps the message of a quiet caller', async () => {
         const call = fakeCall();
-        const quiet = Int16Array.from({ length: 3 * 8000 }, (_, i) => Math.round(400 * Math.sin(i * 0.35))); // RMS 280
+        const quiet = Int16Array.from({ length: 3 * 16_000 }, (_, i) => Math.round(400 * Math.sin(i * 0.35))); // RMS 280
         const pcm = new Int16Array([...noise(500), ...quiet, ...noise(3000)]);
         const rec = recordMessage(call, { timers, maxSec: 60, silenceSec: 2 });
         call.feed(pcm);
@@ -200,7 +200,7 @@ describe('Answering machine: recording', () => {
         let call = fakeCall();
         let rec = recordMessage(call, { timers, maxSec: 5, silenceSec: 60 });
         call.feed(tone(300, 8000));
-        assert.ok((await rec).pcm.length / 8 <= 5100);
+        assert.ok((await rec).pcm.length / 16 <= 5100);
 
         call = fakeCall();
         rec = recordMessage(call, { timers, maxSec: 60, silenceSec: 60 });
@@ -221,7 +221,7 @@ describe('Answering machine: recording', () => {
         const cap = captureAudio(call, 5);
         call.feed(tone(300, 7000));
         const pcm = cap.stop();
-        assert.equal(pcm.length, 5 * 8000);
+        assert.equal(pcm.length, 5 * 16_000);
         call.feed(tone(300, 1000));
         assert.equal(call.rtp.listenerCount('audio'), 0);
     });

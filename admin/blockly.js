@@ -167,6 +167,19 @@ Blockly.Words['sipphone_speech'] = {
     uk: 'також усна відповідь',
     'zh-cn': '也接受语音回答',
 };
+Blockly.Words['sipphone_priority'] = {
+    en: 'important: ends a running call',
+    de: 'wichtig: beendet ein laufendes Gespräch',
+    ru: 'важно: прерывает идущий разговор',
+    pt: 'importante: termina uma chamada em curso',
+    nl: 'belangrijk: beëindigt een lopend gesprek',
+    fr: 'important : met fin à un appel en cours',
+    it: 'importante: termina una chiamata in corso',
+    es: 'importante: termina una llamada en curso',
+    pl: 'ważne: kończy trwającą rozmowę',
+    uk: 'важливо: перериває поточну розмову',
+    'zh-cn': '重要：结束正在进行的通话',
+};
 Blockly.Words['sipphone_digits'] = {
     en: 'keys',
     de: 'Tasten',
@@ -515,6 +528,7 @@ Blockly.SipPhone.blocks['sipphone_call'] =
     '<block type="sipphone_call">' +
     '<field name="INSTANCE">.0</field>' +
     '<field name="REPEAT">1</field>' +
+    '<field name="PRIORITY">FALSE</field>' +
     sipphoneShadow('TO', '**9') +
     sipphoneShadow('TEXT', 'Hello from ioBroker') +
     '</block>';
@@ -527,6 +541,9 @@ Blockly.Blocks['sipphone_call'] = {
         this.appendDummyInput('OPTIONS')
             .appendField(Blockly.Translate('sipphone_repeat'))
             .appendField(new Blockly.FieldNumber(1, 1, 10, 1), 'REPEAT');
+        this.appendDummyInput('PRIORITY_ROW')
+            .appendField(Blockly.Translate('sipphone_priority'))
+            .appendField(new Blockly.FieldCheckbox('FALSE'), 'PRIORITY');
         this.appendStatementInput('STATEMENT').appendField(Blockly.Translate('sipphone_then'));
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
@@ -542,8 +559,9 @@ Blockly.JavaScript['sipphone_call'] = function (block) {
     const to = sipphoneValue(block, 'TO', "''");
     const text = sipphoneValue(block, 'TEXT', "''");
     const repeat = parseInt(block.getFieldValue('REPEAT'), 10) || 1;
+    const priority = block.getFieldValue('PRIORITY') === 'TRUE';
     const statement = sipphoneJs().statementToCode(block, 'STATEMENT');
-    const message = `{ to: String(${to}), text: String(${text}), repeat: ${repeat}${statement ? ', wait: true' : ''} }`;
+    const message = `{ to: String(${to}), text: String(${text}), repeat: ${repeat}${priority ? ', priority: true' : ''}${statement ? ', wait: true' : ''} }`;
     if (!statement) {
         return `sendTo('sip-phone${instance}', 'call', ${message});\n`;
     }
@@ -562,6 +580,7 @@ Blockly.SipPhone.blocks['sipphone_ask'] =
     '<field name="REPEAT">3</field>' +
     '<field name="TIMEOUT">45</field>' +
     '<field name="SPEECH">FALSE</field>' +
+    '<field name="PRIORITY">FALSE</field>' +
     sipphoneShadow('TO', '**9') +
     sipphoneShadow('TEXT', 'Water alarm in the cellar. Press 1 to confirm.') +
     sipphoneShadow('ANSWERS', '1=confirmed') +
@@ -581,6 +600,9 @@ Blockly.Blocks['sipphone_ask'] = {
         this.appendDummyInput('SPEECH_ROW')
             .appendField(Blockly.Translate('sipphone_speech'))
             .appendField(new Blockly.FieldCheckbox('FALSE'), 'SPEECH');
+        this.appendDummyInput('PRIORITY_ROW')
+            .appendField(Blockly.Translate('sipphone_priority'))
+            .appendField(new Blockly.FieldCheckbox('FALSE'), 'PRIORITY');
         this.appendStatementInput('STATEMENT').appendField(Blockly.Translate('sipphone_then'));
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
@@ -599,6 +621,7 @@ Blockly.JavaScript['sipphone_ask'] = function (block) {
     const repeat = parseInt(block.getFieldValue('REPEAT'), 10) || 3;
     const timeoutSec = parseInt(block.getFieldValue('TIMEOUT'), 10) || 45;
     const speech = block.getFieldValue('SPEECH') === 'TRUE';
+    const priority = block.getFieldValue('PRIORITY') === 'TRUE';
     const statement = sipphoneJs().statementToCode(block, 'STATEMENT');
     // "1=confirmed, 2=later" -> { 1: 'confirmed', 2: 'later' }; empty: every key counts, with speech also a yes
     const message =
@@ -609,6 +632,7 @@ Blockly.JavaScript['sipphone_ask'] = function (block) {
         `    repeat: ${repeat},\n` +
         `    timeoutSec: ${timeoutSec},\n` +
         `    speech: ${speech},\n` +
+        `${priority ? '    priority: true,\n' : ''}` +
         '}';
     // every number of the list may ring, speak and wait: up to 30 minutes
     return (

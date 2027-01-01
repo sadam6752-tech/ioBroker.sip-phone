@@ -11,7 +11,7 @@ const md5 = s => crypto.createHash('md5').update(s).digest('hex');
 
 /**
  * @param {{ user: string, password: string, callee?: (number: string) => Record<string, any> }} opts - Account and
- *   behaviour per called number: { status?: number, digit?: string, ringMs?: number, hangupAfterMs?: number }
+ *   behaviour per called number: { status?: number, digit?: string, ringMs?: number, hangupAfterMs?: number, hd?: boolean }
  */
 async function startRegistrar(opts) {
     const sock = dgram.createSocket('udp4');
@@ -34,6 +34,8 @@ async function startRegistrar(opts) {
     let phone = null;
     rtp.on('message', (buf, rinfo) => {
         state.rtpPackets++;
+        state.rtpType = buf[1] & 0x7f;
+        state.rtpLength = buf.length;
         state.rtpFrom = rinfo;
     });
     let closed = false;
@@ -194,7 +196,7 @@ async function startRegistrar(opts) {
                 respond({ ...req, headers: { ...req.headers, to: [d.to] } }, rinfo, 180, 'Ringing');
                 d.timer = setTimeout(() => {
                     d.pending = null;
-                    const answer = `v=0\r\no=fb 1 1 IN IP4 127.0.0.1\r\ns=-\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio ${rtp.address().port} RTP/AVP 8 101\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:101 telephone-event/8000\r\n`;
+                    const answer = `v=0\r\no=fb 1 1 IN IP4 127.0.0.1\r\ns=-\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio ${rtp.address().port} RTP/AVP ${b.hd ? 9 : 8} 101\r\na=rtpmap:${b.hd ? '9 G722' : '8 PCMA'}/8000\r\na=rtpmap:101 telephone-event/8000\r\n`;
                     respond(
                         { ...req, headers: { ...req.headers, to: [d.to] } },
                         rinfo,

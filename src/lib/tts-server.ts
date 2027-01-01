@@ -124,7 +124,7 @@ export function voiceFitsLanguage(voice: string, language: string): boolean {
 }
 
 /**
- * Raw 16-bit PCM (little endian, mono) to 8 kHz.
+ * Raw 16-bit PCM (little endian, mono) to 16 kHz.
  *
  * @param pcm the samples
  * @param rate their rate
@@ -148,6 +148,8 @@ export interface ServerTts {
     model?: string;
     /** Voice ('' = the first voice of the model for the language) */
     voice?: string;
+    /** Longest time for the answer */
+    timeoutMs?: number;
     /** fetch (tests) */
     fetchImpl?: typeof fetch;
 }
@@ -171,7 +173,7 @@ export async function chooseVoice(o: ServerTts, model: string, language: string)
 }
 
 /**
- * Speech from text as 8 kHz samples.
+ * Speech from text as 16 kHz samples.
  *
  * @param o the server
  * @param r text, language, gain and the ffmpeg for compressed answers
@@ -216,7 +218,7 @@ export async function serverSynthesize(
         method: 'POST',
         headers,
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(o.timeoutMs || 30_000),
     });
     if (!res.ok) {
         let detail = '';

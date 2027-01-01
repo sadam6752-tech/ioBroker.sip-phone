@@ -1,5 +1,5 @@
 /*
- * One RTP stream (RFC 3550) for one call: G.711 at 20 ms per packet, telephone-event (RFC 4733) in and out.
+ * One RTP stream (RFC 3550) for one call: G.711 or G.722 at 20 ms per packet, telephone-event (RFC 4733) in and out.
  * The phone always sends — silence when it has nothing to say — so the NAT mapping and the call stay alive
  * (stage 0: RTP works through UniFi and the FRITZ!Box without port forwarding because we send first).
  *
@@ -12,13 +12,20 @@ import * as crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { DtmfDetector } from './audio/dtmf';
 import * as g711 from './audio/g711';
+import { G722Decoder, G722Encoder } from './audio/g722';
+import { Down2, Up2 } from './audio/resample';
 import type { Codec } from './sip/sdp';
 import type { SrtpContext } from './srtp';
 import type { Logger, Timers } from './types';
 
-export const FRAME = 160; // samples per 20 ms at 8 kHz
+/** RTP time of 20 ms: the clock is 8000 for G.711 and for G.722 */
+export const FRAME = 160;
+/** Samples of 20 ms in the adapter (16 kHz) */
+const SAMPLES = 320;
 /** A packet at most this many samples back (200 ms) is late; further back the remote started again */
 const LATE = FRAME * 10;
+/** PCMU, PCMA, G.722 */
+const AUDIO_PTS = new Set([0, 8, 9]);
 const DTMF_CODES = '0123456789*#ABCD';
 
 export interface RtpOptions {
@@ -52,6 +59,8 @@ export class RtpSession extends EventEmitter {
     private seq = crypto.randomBytes(2).readUInt16BE(0);
     private ts = crypto.randomBytes(4).readUInt32BE(0);
     private marker = true;
+    /** Set while the last words are spoken: what comes after them is never sent */
+    private held: Queued[] | null = null;
     private readonly queue: Queued[] = [];
     /** Live audio of another call (a transfer): sent when nothing else is queued */
     private live: Int16Array = new Int16Array(0);
@@ -64,6 +73,12 @@ export class RtpSession extends EventEmitter {
     private lastEventTs = -1;
     private eventTs = 0;
     private closed = false;
+    /** The codecs and the rate conversion keep a state for the whole stream */
+    private readonly g722Out = new G722Encoder();
+    private readonly g722In = new G722Decoder();
+    private readonly down = new Down2();
+    private readonly up = new Up2();
+    private readonly toneDown = new Down2();
     /** Finds DTMF tones in the received audio; null = off */
     private readonly tones: DtmfDetector | null;
     /** RTP timestamp that the next audio packet should have */
@@ -151,15 +166,15 @@ export class RtpSession extends EventEmitter {
             this.ts = (this.ts + FRAME) >>> 0;
             return;
         }
-        const pcm = new Int16Array(FRAME);
+        const pcm = new Int16Array(SAMPLES);
         const cur = this.queue[0];
         if (!cur && this.live.length) {
-            const n = Math.min(FRAME, this.live.length);
+            const n = Math.min(SAMPLES, this.live.length);
             pcm.set(this.live.subarray(0, n));
             this.live = this.live.subarray(n);
         }
         if (cur) {
-            const n = Math.min(FRAME, cur.pcm.length - cur.pos);
+            const n = Math.min(SAMPLES, cur.pcm.length - cur.pos);
             pcm.set(cur.pcm.subarray(cur.pos, cur.pos + n));
             cur.pos += n;
             if (cur.pos >= cur.pcm.length) {
@@ -167,7 +182,7 @@ export class RtpSession extends EventEmitter {
                 cur.resolve();
             }
         }
-        this.sendPacket(this.codec.pt, g711.encode(pcm, this.codec.name), this.ts);
+        this.sendPacket(this.codec.pt, this.encode(pcm), this.ts);
         this.ts = (this.ts + FRAME) >>> 0;
     }
 
@@ -191,11 +206,17 @@ export class RtpSession extends EventEmitter {
             this.sendPacket(eventPt, Buffer.from([code, 0x80 | 10, (dur >> 8) & 0xff, dur & 0xff]), this.eventTs);
         } else {
             // pause between digits: silence
-            this.sendPacket(this.codec.pt, g711.encode(new Int16Array(FRAME), this.codec.name), this.ts);
+            this.sendPacket(this.codec.pt, this.encode(new Int16Array(SAMPLES)), this.ts);
             if (step >= 9) {
                 this.dtmfOut.shift();
             }
         }
+    }
+
+    /** 20 ms of audio for the codec of the call */
+    private encode(pcm: Int16Array): Buffer {
+        const { name } = this.codec;
+        return name === 'G722' ? this.g722Out.encode(pcm) : g711.encode(this.down.push(pcm), name);
     }
 
     private sendPacket(pt: number, payload: Buffer, ts: number): void {
@@ -217,15 +238,26 @@ export class RtpSession extends EventEmitter {
     }
 
     /**
-     * Plays 8 kHz samples after what is already queued; resolves when the last sample was sent.
+     * Plays 16 kHz samples after what is already queued; resolves when the last sample was sent.
      */
     play(pcm: Int16Array): Promise<void> {
         if (this.closed) {
             return Promise.reject(new Error('call ended'));
         }
         return new Promise((resolve, reject) => {
-            this.queue.push({ pcm, pos: 0, resolve, reject });
+            (this.held || this.queue).push({ pcm, pos: 0, resolve, reject });
         });
+    }
+
+    /**
+     * The last words of a call: drops what is queued, and nothing that follows (an answer of the agent, a pressed
+     * key) replaces them or is heard after them.
+     */
+    playLast(pcm: Int16Array): Promise<void> {
+        this.stopPlaying();
+        const said = this.play(pcm);
+        this.held ||= [];
+        return said;
     }
 
     /**
@@ -239,13 +271,13 @@ export class RtpSession extends EventEmitter {
         const joined = new Int16Array(this.live.length + pcm.length);
         joined.set(this.live);
         joined.set(pcm, this.live.length);
-        const max = FRAME * 10;
+        const max = SAMPLES * 10;
         this.live = joined.length > max ? joined.subarray(joined.length - max) : joined;
     }
 
     /** Drops what is still queued (the caller pressed a digit during the message). */
     stopPlaying(): void {
-        for (const q of this.queue.splice(0)) {
+        for (const q of (this.held || this.queue).splice(0)) {
             q.resolve();
         }
     }
@@ -292,7 +324,7 @@ export class RtpSession extends EventEmitter {
             off += 4 + buf.readUInt16BE(off + 2) * 4; // header extension
         }
         const payload = buf.subarray(off);
-        if ((pt === this.localEventPt || pt === this.eventPt) && pt !== 0 && pt !== 8 && payload.length >= 4) {
+        if ((pt === this.localEventPt || pt === this.eventPt) && !AUDIO_PTS.has(pt) && payload.length >= 4) {
             const ts = buf.readUInt32BE(4);
             const digit = DTMF_CODES[payload[0]];
             if (this.tones && digit) {
@@ -305,11 +337,23 @@ export class RtpSession extends EventEmitter {
                     this.emit('dtmf', digit);
                 }
             }
-        } else if ((pt === 0 || pt === 8) && (this.tones || this.listenerCount('audio'))) {
-            const pcm = g711.decode(payload, pt === 0 ? 'PCMU' : 'PCMA');
-            this.findTones(pcm, buf.readUInt32BE(4));
-            this.emit('audio', pcm);
-        } else if (pt !== 0 && pt !== 8 && pt !== 13 && !this.unknownPt.has(pt)) {
+        } else if (AUDIO_PTS.has(pt)) {
+            if (!this.tones && !this.listenerCount('audio')) {
+                return;
+            }
+            const ts = buf.readUInt32BE(4);
+            if (pt === 9) {
+                const pcm = this.g722In.decode(payload);
+                if (this.tones) {
+                    this.findTones(this.toneDown.push(pcm), ts);
+                }
+                this.emit('audio', pcm);
+            } else {
+                const narrow = g711.decode(payload, pt === 0 ? 'PCMU' : 'PCMA');
+                this.findTones(narrow, ts);
+                this.emit('audio', this.up.push(narrow));
+            }
+        } else if (pt !== 13 && !this.unknownPt.has(pt)) {
             // once per payload type: shows what the remote sends that is not used (e.g. events of another type)
             this.unknownPt.add(pt);
             this.opts.log.debug(`RTP: payload type ${pt} received but not used (${payload.length} bytes)`);
@@ -346,7 +390,7 @@ export class RtpSession extends EventEmitter {
         this.closed = true;
         this.opts.timers.clearTimeout(this.timer);
         this.timer = null;
-        for (const q of this.queue.splice(0)) {
+        for (const q of [...this.queue.splice(0), ...(this.held || []).splice(0)]) {
             q.reject(new Error('call ended'));
         }
         this.socket?.close();

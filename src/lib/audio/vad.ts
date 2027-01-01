@@ -1,5 +1,5 @@
 /*
- * Finds a spoken phrase in 20 ms frames of 8 kHz audio: the level of a frame against the noise of the line.
+ * Finds a spoken phrase in 20 ms frames of audio: the level of a frame against the noise of the line.
  * Speech starts after a few loud frames (a click is not a phrase), ends after a pause, and the phrase keeps a little
  * of the audio before its start so the first sound is not cut off.
  */

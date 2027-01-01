@@ -24,7 +24,7 @@ export interface AgentAnswer {
 export interface DialogDeps {
     timers: Timers;
     log: Logger;
-    /** Text to 8 kHz speech in a language */
+    /** Text to speech samples in a language */
     speak(text: string, language: string): Promise<Int16Array>;
     stt: Transcriber;
     /** Asks the agent; throws on failure */

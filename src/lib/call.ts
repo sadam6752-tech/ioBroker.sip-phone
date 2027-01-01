@@ -8,7 +8,7 @@
 
 import { EventEmitter } from 'node:events';
 import * as sip from './sip/message';
-import { buildSdp, parseSdp, pickCodec, type CodecName, type MediaInfo } from './sip/sdp';
+import { answerCodecs, buildSdp, parseSdp, pickCodec, type CodecName, type MediaInfo } from './sip/sdp';
 import { KeyFilter } from './audio/dtmf';
 import { RtpSession } from './rtp';
 import { cryptoLine, newKeySalt, parseCrypto, SrtpContext, type SrtpCrypto } from './srtp';
@@ -96,6 +96,8 @@ export class Call extends EventEmitter {
     private inviteBranch = '';
     private inviteCseq = 0;
     private inviteUri = '';
+    /** Codecs of our answer; null = our own offer */
+    private answered: CodecName[] | null = null;
     private sdpVersion = Math.floor(Date.now() / 1000);
     rtp: RtpSession | null = null;
     private cancelRequested = false;
@@ -182,6 +184,7 @@ export class Call extends EventEmitter {
                 inv.offer.crypto.length ? ` (${inv.offer.crypto.map(c => c.split(' ')[1]).join(', ')})` : ''
             }`,
         );
+        this.answered = answerCodecs(inv.offer, this.opts.codecs, codec.name);
         const theirKey = this.offerCrypto(inv.offer);
         if (theirKey === false) {
             this.reject(
@@ -282,7 +285,7 @@ export class Call extends EventEmitter {
         return buildSdp({
             address: this.ua.contactHost,
             port: this.rtp ? this.rtp.port : 0,
-            codecs: this.opts.codecs,
+            codecs: this.answered || this.opts.codecs,
             telephoneEvent: EVENT_PT,
             sessionId: this.sdpVersion,
             version: this.sdpVersion,
@@ -644,6 +647,8 @@ export class Call extends EventEmitter {
                     this.rtp.start(media.address, media.port, codec, media.telephoneEvent);
                     this.rtp.remote = { address: media.address, port: media.port };
                     this.rtp.codec = codec;
+                    this.codec = codec.name;
+                    this.answered = answerCodecs(media, this.opts.codecs, codec.name);
                 }
             }
             this.sdpVersion++;

@@ -89,7 +89,7 @@ export function pcmBytes(pcm: Int16Array): Buffer {
     return buf;
 }
 
-/** A WAV file of 8 kHz mono samples */
+/** A WAV file of mono samples */
 export function toWav(pcm: Int16Array, rate = RATE): Buffer {
     const data = pcmBytes(pcm);
     const head = Buffer.alloc(44);
@@ -424,6 +424,19 @@ export interface Phrases {
     voicemailNotice: string;
     /** A caller without number */
     unknownCaller: string;
+    /** Into a running call, before it is ended for an important one */
+    interrupted: string;
+    /** Alarm without an own text: {name} and {value} are replaced */
+    alarmText: string;
+    /** After the text of an alarm */
+    alarmConfirm: string;
+    alarmConfirmed: string;
+    /** To the messenger: {text} is replaced, in the second one also {error} */
+    notConfirmed: string;
+    notCalled: string;
+    /** To the messenger: {time} and {error} are replaced */
+    registrationLost: string;
+    registrationBack: string;
     /** Listening to the answering machine on the phone */
     mailbox: {
         /** For the name of the month */
@@ -491,6 +504,15 @@ const PHRASES: Record<string, Phrases> = {
             'Hallo, hier ist der KI-Anrufbeantworter, im Moment ist leider niemand erreichbar. Ich nehme gern eine Nachricht auf, das Gespräch wird aufgezeichnet. Mit wem spreche ich?',
         voicemailNotice: 'Neue Nachricht auf dem Anrufbeantworter von {who} ({seconds} s)',
         unknownCaller: 'unbekannt',
+        interrupted: 'Eine wichtige Meldung muss durchgegeben werden. Dieses Gespräch wird jetzt beendet.',
+        alarmText: 'Achtung: {name}, Wert {value}.',
+        alarmConfirm: 'Zum Bestätigen drücke eine beliebige Taste.',
+        alarmConfirmed: 'Danke, bestätigt.',
+        notConfirmed: '⚠️ Am Telefon hat niemand bestätigt: {text}',
+        notCalled: '⚠️ Der Anruf war nicht möglich ({error}): {text}',
+        registrationLost:
+            '⚠️ Das Telefon ist seit {time} nicht angemeldet ({error}). Alarme per Anruf sind im Moment nicht möglich.',
+        registrationBack: '✅ Das Telefon ist wieder angemeldet.',
         mailbox: {
             locale: 'de-DE',
             offer: 'Für den Anrufbeantworter drücke die 3, für den Assistenten die 9.',
@@ -544,6 +566,15 @@ const PHRASES: Record<string, Phrases> = {
             'Hello, this is the AI answering machine, nobody can take your call right now. I will gladly take a message, this call is recorded. Who am I speaking with?',
         voicemailNotice: 'New message on the answering machine from {who} ({seconds} s)',
         unknownCaller: 'unknown',
+        interrupted: 'An important message has to go out. This call is ended now.',
+        alarmText: 'Attention: {name}, value {value}.',
+        alarmConfirm: 'Press any key to confirm.',
+        alarmConfirmed: 'Thank you, confirmed.',
+        notConfirmed: '⚠️ Nobody confirmed on the phone: {text}',
+        notCalled: '⚠️ The call was not possible ({error}): {text}',
+        registrationLost:
+            '⚠️ The phone has not been registered since {time} ({error}). Alarms by phone are not possible at the moment.',
+        registrationBack: '✅ The phone is registered again.',
         mailbox: {
             locale: 'en-GB',
             offer: 'For the answering machine press 3, for the assistant press 9.',
@@ -597,6 +628,14 @@ const PHRASES: Record<string, Phrases> = {
             'Здравствуйте, это автоответчик с искусственным интеллектом, сейчас никто не может ответить. Я приму сообщение, разговор записывается. С кем я говорю?',
         voicemailNotice: 'Новое сообщение на автоответчике от {who} ({seconds} с)',
         unknownCaller: 'неизвестный номер',
+        interrupted: 'Нужно передать важное сообщение. Этот разговор сейчас завершится.',
+        alarmText: 'Внимание: {name}, значение {value}.',
+        alarmConfirm: 'Для подтверждения нажмите любую клавишу.',
+        alarmConfirmed: 'Спасибо, подтверждено.',
+        notConfirmed: '⚠️ По телефону никто не подтвердил: {text}',
+        notCalled: '⚠️ Позвонить не удалось ({error}): {text}',
+        registrationLost: '⚠️ Телефон не зарегистрирован с {time} ({error}). Тревоги по телефону сейчас невозможны.',
+        registrationBack: '✅ Телефон снова зарегистрирован.',
         mailbox: {
             locale: 'ru-RU',
             offer: 'Чтобы прослушать автоответчик, нажмите 3, чтобы перейти к помощнику, нажмите 9.',

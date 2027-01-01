@@ -62,7 +62,7 @@ describe('sayit', () => {
             command: 'synthesize',
             message: { text: 'Hallo', format: 'wav', voice: 'de' },
         });
-        expect(pcm.length).to.equal(samples);
+        expect(pcm.length).to.equal(samples * 2); // 8 kHz to the 16 kHz of the adapter
 
         // the voice decides; without one sayit picks a voice of the language
         await synthesize(host, { instance: 'sayit.0', voice: 'de', language: 'ru', text: 'Hallo' });

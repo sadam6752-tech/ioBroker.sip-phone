@@ -52,6 +52,8 @@ export interface PhoneConfig {
     maxTalkSec?: number;
     /** 0 = no limit */
     callsPerHour: number;
+    /** A call waits this long for a free line, 0 = BUSY at once */
+    busyWaitSec?: number;
     /** Pause after the answer, before the first words: the handset comes to the ear (ms, default 600) */
     startDelayMs?: number;
     /** Pause between the key press and the confirmation of ask (ms, default 0) */
@@ -78,6 +80,12 @@ export interface Contact {
     confirm?: boolean;
 }
 
+/** A priority call waits this long for the line when another priority call has it */
+const PRIORITY_WAIT_SEC = 600;
+/** An ask that a priority call interrupted waits at least this long to go on */
+const RESUME_WAIT_SEC = 600;
+/** The same number is called again at most so often after an interruption */
+const MAX_RESUMES = 3;
 /** Longest pause of startDelayMs and confirmDelayMs */
 const MAX_DELAY_MS = 10_000;
 /** A call for the scripts falls back to the default action when no script takes it in this time */
@@ -228,7 +236,22 @@ export interface AudioSource {
     load(o: AudioRequest): Promise<Int16Array>;
 }
 
-export interface CallRequest extends AudioRequest {
+/** How an own call gets the line (only one call at a time) */
+export interface LineRequest {
+    /** Ends a running call (after a notice) instead of waiting for its end */
+    priority?: boolean;
+    /** Seconds to wait for a free line; default: the setting, 0 = BUSY at once */
+    waitSec?: number;
+    /** Called when the phone dials */
+    onCall?: (call: Call) => void;
+}
+
+/** One call or ask that wants the line; an ask keeps it for its whole list of numbers */
+interface Ticket {
+    priority: boolean;
+}
+
+export interface CallRequest extends AudioRequest, LineRequest {
     to: string;
     repeat?: number;
     ringSec?: number;
@@ -245,7 +268,7 @@ export interface CallRequest extends AudioRequest {
     timeoutSec?: number;
 }
 
-export interface AskRequest extends AudioRequest {
+export interface AskRequest extends AudioRequest, LineRequest {
     to: string | string[];
     answers?: Record<string, string> | string[];
     repeat?: number;
@@ -351,6 +374,8 @@ export class Phone extends EventEmitter {
     private readonly log: Logger;
     private readonly audio: AudioSource;
     private readonly limit: RateLimit;
+    /** Priority calls have a limit of their own: ordinary calls cannot use it up */
+    private readonly priorityLimit: RateLimit;
     private readonly talk: ((call: Call, rule: IncomingRule, context?: TalkContext) => Promise<void>) | null;
     private readonly voicemail: ((call: Call, rule: IncomingRule) => Promise<void>) | null;
     private readonly scriptPin: ((call: Call, rule: IncomingRule) => Promise<boolean>) | null;
@@ -365,6 +390,14 @@ export class Phone extends EventEmitter {
     private readonly legs = new Map<string, Call>();
     /** The current call while it only rings for the answering machine: an own call may take the line */
     private waiting: Call | null = null;
+    /** Who has the line, also between two numbers of an ask */
+    private holder: Ticket | null = null;
+    /** Calls of a priority request: never interrupted */
+    private readonly protectedCalls = new WeakSet<Call>();
+    /** Calls a priority request ended */
+    private readonly interrupted = new WeakSet<Call>();
+    /** Requests that wait for the line */
+    private readonly queue: Array<{ priority: boolean; wake: () => void }> = [];
     history: HistoryEntry[] = [];
     readonly ua: SipUA;
 
@@ -396,6 +429,7 @@ export class Phone extends EventEmitter {
         this.log = opts.log;
         this.audio = opts.audio;
         this.limit = new RateLimit(opts.config.callsPerHour);
+        this.priorityLimit = new RateLimit(opts.config.callsPerHour);
         this.ua = new SipUA({
             registrar: opts.config.registrar,
             registrarPort: opts.config.registrarPort,
@@ -430,6 +464,7 @@ export class Phone extends EventEmitter {
     /** Ends a running call and removes the registration. */
     async stop(): Promise<void> {
         this.ua.closing = true;
+        this.wakeQueue(); // they see the closing and give up
         if (this.current) {
             await Promise.race([this.current.hangup('cancelled').catch(() => undefined), sleep(1000)]);
         }
@@ -509,7 +544,17 @@ export class Phone extends EventEmitter {
         void (async () => {
             await this.delay(500); // one ring, so the caller hears that the call went through
             if (await call.answer()) {
-                await this.talk?.(call, rule as IncomingRule);
+                try {
+                    await this.talk?.(call, rule as IncomingRule);
+                } catch (e) {
+                    // hanging up while the speech is made is normal; the call still belongs into the history
+                    const text = `Call from ${who}: ${(e as Error).message}`;
+                    if (call.state === 'connected') {
+                        this.log.warn(text);
+                    } else {
+                        this.log.debug(text);
+                    }
+                }
             }
             if (call.state === 'connected') {
                 await call.hangup();
@@ -1061,19 +1106,165 @@ export class Phone extends EventEmitter {
 
     /**
      * Checks everything before a clean number is dialled; null = may be dialled.
+     *
+     * @param number the clean number
+     * @param ticket the request; the line it holds is not busy for it
      */
-    private refuse(number: string): Failure | null {
-        if (!this.registered) {
+    private refuse(number: string, ticket?: Ticket): Failure | null {
+        if (!this.registered || this.ua.closing) {
             return { error: `The phone is not registered (${this.ua.status})`, reason: 'NOT_CONNECTED' };
-        }
-        if (this.current && this.current !== this.waiting) {
-            return { error: 'A call is already running', reason: 'BUSY' };
         }
         const verdict = checkNumber(number, this.config.allowList);
         if (!verdict.ok && !(verdict.reason === 'NOT_ALLOWED' && this.contactOf(number) && !isEmergency(number))) {
             return { error: verdict.error, reason: verdict.reason };
         }
+        if ((this.current && this.current !== this.waiting) || (this.holder && this.holder !== ticket)) {
+            return { error: 'A call is already running', reason: 'BUSY' };
+        }
         return null;
+    }
+
+    /** The first check of a request: what waiting would not change is refused before the speech is made */
+    private refuseNow(number: string, m: LineRequest): Failure | null {
+        const no = this.refuse(number);
+        return no?.reason === 'BUSY' && (m.priority === true || this.waitSec(m) > 0) ? null : no;
+    }
+
+    private waitSec(m: LineRequest): number {
+        return clamp(m.waitSec, 0, 3600, m.priority === true ? PRIORITY_WAIT_SEC : (this.config.busyWaitSec ?? 0));
+    }
+
+    /**
+     * Dials as soon as the line is free; a priority request ends the running call for it.
+     *
+     * @param number the clean number
+     * @param m the request
+     * @param ticket keeps the line until release()
+     * @param leastSec wait at least this long
+     */
+    private async place(
+        number: string,
+        m: LineRequest & { ringSec?: number },
+        ticket: Ticket,
+        leastSec = 0,
+    ): Promise<Call | Failure> {
+        const until = Date.now() + Math.max(this.waitSec(m), leastSec) * 1000;
+        const ended = new Set<Call>();
+        for (let first = true; ; first = false) {
+            const no = this.refuse(number, ticket);
+            if (!no) {
+                // no await between the check and dial(): nobody else can take the line
+                const limit = ticket.priority ? this.priorityLimit : this.limit;
+                if (!limit.take()) {
+                    return this.hourlyLimit();
+                }
+                this.holder = ticket;
+                return this.dial(number, m, ticket.priority);
+            }
+            if (no.reason !== 'BUSY') {
+                return no;
+            }
+            if (ticket.priority && (!this.holder?.priority || this.holder === ticket)) {
+                const running = this.current === this.waiting ? null : this.current;
+                if (!running) {
+                    this.holder = ticket; // an ask between two numbers
+                    continue;
+                }
+                if (!this.protectedCalls.has(running) && !ended.has(running)) {
+                    this.holder = ticket;
+                    ended.add(running);
+                    await this.interrupt(running);
+                    continue;
+                }
+            }
+            const left = until - Date.now();
+            if (left <= 0) {
+                return no;
+            }
+            if (first) {
+                this.log.info(`Call to ${number}: the line is busy, waiting`);
+            }
+            await this.lineFree(ticket.priority, left);
+        }
+    }
+
+    /** The request is done: the next one may have the line */
+    private release(ticket: Ticket): void {
+        if (this.holder === ticket) {
+            this.holder = null;
+        }
+        this.wakeQueue();
+    }
+
+    /** Resolves when the line may be free, or after the time */
+    private lineFree(priority: boolean, ms: number): Promise<void> {
+        return new Promise(resolve => {
+            const timer: { id?: unknown } = {};
+            const entry = {
+                priority,
+                wake: (): void => {
+                    this.timers.clearTimeout(timer.id);
+                    const i = this.queue.indexOf(entry);
+                    if (i >= 0) {
+                        this.queue.splice(i, 1);
+                    }
+                    resolve();
+                },
+            };
+            timer.id = this.timers.setTimeout(entry.wake, ms);
+            this.queue.push(entry);
+        });
+    }
+
+    /** All waiting requests look again, priority first, then in their order: the first one gets the line */
+    private wakeQueue(): void {
+        const all = [...this.queue];
+        for (const e of [...all.filter(x => x.priority), ...all.filter(x => !x.priority)]) {
+            e.wake();
+        }
+    }
+
+    /**
+     * Ends a running call for a priority request; who is on the line hears why.
+     */
+    private async interrupt(call: Call): Promise<void> {
+        this.log.info(`Call with ${call.number || 'unknown'}: ended for an important call`);
+        this.interrupted.add(call);
+        const why = 'the line was needed for an important call';
+        if (call.state !== 'connected') {
+            if (call.direction === 'in') {
+                call.reject(480, 'Temporarily Unavailable', 'missed', why);
+            } else {
+                call.cancel('cancelled');
+            }
+            await Promise.race([call.ended, this.delay(5000)]);
+            return;
+        }
+        const notice = await Promise.race([this.interruptNotice(call), this.delay(4000).then(() => null)]);
+        // the state changes while the speech is made
+        if (notice && (call.state as string) === 'connected' && call.rtp) {
+            const said = call.rtp.playLast(concat(notice, silence(200))).catch(() => undefined);
+            await Promise.race([said, this.delay(10_000)]);
+        }
+        const result: CallResult | undefined = call.direction === 'out' ? 'cancelled' : undefined;
+        void call.hangup(result, why).catch((e: Error) => this.log.debug(`Hangup: ${e.message}`));
+        await Promise.race([call.ended, this.delay(2000)]);
+        await call.hangup(result, why); // no answer to the BYE: the line is needed now
+    }
+
+    /** "This call is ended now" in the language of the person on the line */
+    private interruptNotice(call: Call): Promise<Int16Array | null> {
+        const rule = call.direction === 'in' ? matchRule(call.number, this.config.incomingRules || []) : null;
+        const language =
+            rule?.language || this.contactOf(cleanNumber(call.number))?.language || this.config.language || 'en';
+        return this.audio.load({ text: phrasesFor(language).interrupted, language }).catch(() => null);
+    }
+
+    /** An important call while somebody is on the line: makes the notice together with the message, not after it */
+    private prepareInterrupt(m: { priority?: boolean }): void {
+        if (m.priority === true && this.current?.state === 'connected') {
+            void this.interruptNotice(this.current);
+        }
     }
 
     /** The contact with this number */
@@ -1130,7 +1321,7 @@ export class Phone extends EventEmitter {
             return to;
         }
         const number = to.number;
-        const no = this.refuse(number);
+        const no = this.refuseNow(number, m);
         if (no) {
             return no;
         }
@@ -1142,21 +1333,30 @@ export class Phone extends EventEmitter {
         let audio: Int16Array | null = null;
         if (m.text || m.file) {
             try {
+                this.prepareInterrupt(m);
                 audio = await this.audio.load(m);
             } catch (e) {
                 return { error: (e as Error).message, reason: 'BAD_REQUEST' };
             }
         }
-        // checked again: another call may have started while the speech was made
-        const busy = this.refuse(number);
-        if (busy) {
-            return busy;
+        const ticket: Ticket = { priority: m.priority === true };
+        const call = await this.place(number, m, ticket);
+        if ('error' in call) {
+            this.release(ticket);
+            return call;
         }
-        if (!this.limit.take()) {
-            return this.hourlyLimit();
+        try {
+            await this.speak(call, audio, m);
+            await call.ended;
+            return this.done(call);
+        } finally {
+            this.release(ticket);
         }
+    }
+
+    /** The message of call, then the end of the call */
+    private async speak(call: Call, audio: Int16Array | null, m: CallRequest): Promise<void> {
         const repeat = clamp(m.repeat, 1, 10, 1);
-        const call = await this.dial(number, m.ringSec);
         if (call.state === 'connected') {
             try {
                 await this.pause(call, this.startDelay(m.startDelayMs));
@@ -1172,8 +1372,6 @@ export class Phone extends EventEmitter {
             }
             await call.hangup();
         }
-        await call.ended;
-        return this.done(call);
     }
 
     /**
@@ -1210,6 +1408,9 @@ export class Phone extends EventEmitter {
                 repeat: m.repeat,
                 timeoutSec: m.timeoutSec,
                 startDelayMs: m.startDelayMs,
+                priority: m.priority,
+                waitSec: m.waitSec,
+                onCall: m.onCall,
                 context: { message, name: contact?.name },
             });
             return res;
@@ -1217,6 +1418,7 @@ export class Phone extends EventEmitter {
         let audio: Int16Array;
         try {
             // without an own text the person is greeted, so the PIN prompt that follows has a start
+            this.prepareInterrupt(m);
             audio = await this.audio.load({
                 text: message || introFor(language, contact?.name),
                 voice: m.voice,
@@ -1225,38 +1427,37 @@ export class Phone extends EventEmitter {
         } catch (e) {
             return { error: (e as Error).message, reason: 'BAD_REQUEST' };
         }
-        // checked again: another call may have started while the speech was made
-        const busy = this.refuse(number);
-        if (busy) {
-            return busy;
-        }
-        if (!this.limit.take()) {
-            return this.hourlyLimit();
-        }
-        const call = await this.dial(number, m.ringSec);
-        if (call.state !== 'connected') {
-            await call.ended;
-            return this.done(call);
+        const ticket: Ticket = { priority: m.priority === true };
+        const call = await this.place(number, m, ticket);
+        if ('error' in call) {
+            this.release(ticket);
+            return call;
         }
         try {
-            await this.pause(call, this.startDelay(m.startDelayMs));
-            await call.rtp?.play(concat(audio, silence(400)));
-        } catch {
-            // hung up while it was spoken
+            if (call.state === 'connected') {
+                try {
+                    await this.pause(call, this.startDelay(m.startDelayMs));
+                    await call.rtp?.play(concat(audio, silence(400)));
+                } catch {
+                    // hung up while it was spoken
+                }
+            }
+            if (call.state !== 'connected' || this.interrupted.has(call)) {
+                await call.ended;
+                return this.done(call);
+            }
+            this.handOver(call, {
+                language: m.language,
+                greeting: m.agentGreeting,
+                pin: m.agentPin !== false,
+                context: { message, name: contact?.name },
+                answer: '',
+                label: 'agent',
+            });
+            return { ok: true, call: call.id, number, result: 'answered', seconds: call.seconds, agent: true };
+        } finally {
+            this.release(ticket);
         }
-        if (call.state !== 'connected') {
-            await call.ended;
-            return this.done(call);
-        }
-        this.handOver(call, {
-            language: m.language,
-            greeting: m.agentGreeting,
-            pin: m.agentPin !== false,
-            context: { message, name: contact?.name },
-            answer: '',
-            label: 'agent',
-        });
-        return { ok: true, call: call.id, number, result: 'answered', seconds: call.seconds, agent: true };
     }
 
     /**
@@ -1303,6 +1504,7 @@ export class Phone extends EventEmitter {
         let audio: Int16Array;
         let confirm = concat(tone(880, 150), silence(80), tone(1320, 200));
         try {
+            this.prepareInterrupt(m);
             audio = await this.audio.load(m);
             if (m.confirmText) {
                 confirm = await this.audio.load({ text: m.confirmText, voice: m.voice, language: m.language });
@@ -1310,6 +1512,27 @@ export class Phone extends EventEmitter {
         } catch (e) {
             return { error: (e as Error).message, reason: 'BAD_REQUEST' };
         }
+        const ticket: Ticket = { priority: m.priority === true };
+        try {
+            return await this.askAll(m, numbers, { audio, confirm, answers, agentDigit, ticket });
+        } finally {
+            this.release(ticket);
+        }
+    }
+
+    /** The calls of ask, one number after another */
+    private async askAll(
+        m: AskRequest,
+        numbers: string[],
+        o: {
+            audio: Int16Array;
+            confirm: Int16Array;
+            answers: Record<string, string> | null;
+            agentDigit: string;
+            ticket: Ticket;
+        },
+    ): Promise<AskAnswer | Failure> {
+        const { audio, confirm, answers, agentDigit, ticket } = o;
         const repeat = clamp(m.repeat, 1, 10, 3);
         const timeoutSec = clamp(m.timeoutSec, 10, 600, 45);
         const confirmDelay = clamp(
@@ -1319,19 +1542,22 @@ export class Phone extends EventEmitter {
             clamp(this.config.confirmDelayMs, 0, MAX_DELAY_MS, 0),
         );
         const attempts: Attempt[] = [];
-        for (const number of numbers) {
-            const no = this.refuse(number);
-            if (no) {
-                attempts.push({ number, result: 'failed', error: no.error });
-                if (no.reason === 'NOT_CONNECTED') {
-                    return { ...no, attempts };
+        let busy: Failure | null = null;
+        let called = false;
+        const left = [...numbers];
+        for (let resumes = 0, leastSec = 0; left.length;) {
+            const number = left.shift() as string;
+            const call = await this.place(number, m, ticket, leastSec);
+            if ('error' in call) {
+                attempts.push({ number, result: 'failed', error: call.error });
+                if (call.reason !== 'BUSY') {
+                    return { ...call, attempts };
                 }
+                busy = call;
                 continue;
             }
-            if (!this.limit.take()) {
-                return { ...this.hourlyLimit(), attempts };
-            }
-            const call = await this.dial(number, m.ringSec);
+            called = true;
+            leastSec = 0;
             let answer = '';
             let text: string | undefined;
             if (call.state === 'connected') {
@@ -1375,17 +1601,27 @@ export class Phone extends EventEmitter {
             await call.ended;
             const label = answers?.[answer] ?? (answer === 'yes' ? 'yes' : undefined);
             const done = this.done(call, answer ? { answer, label } : {});
-            attempts.push({ number, result: done.result, seconds: done.seconds });
+            const cut = !answer && this.interrupted.has(call);
+            attempts.push({
+                number,
+                result: done.result,
+                seconds: done.seconds,
+                ...(cut ? { error: 'Interrupted by an important call' } : {}),
+            });
+            if (cut && resumes < MAX_RESUMES) {
+                // nobody confirmed because the phone hung up: the same number again when the line is free
+                resumes++;
+                leastSec = RESUME_WAIT_SEC;
+                left.unshift(number);
+                continue;
+            }
             if (answer) {
                 return { answer, label, ...(text ? { text } : {}), number, call: call.id, attempts };
             }
         }
-        return { error: 'Nobody confirmed', reason: 'NO_ANSWER', attempts };
+        return busy && !called ? { ...busy, attempts } : { error: 'Nobody confirmed', reason: 'NO_ANSWER', attempts };
     }
 
-    /**
-     * Plays the message and waits for a digit, or — with speech — also for a spoken answer in the pauses.
-     */
     /**
      * Goes on with a call of ask as a conversation with the agent, in the background: the caller of ask has its
      * answer already, the result of the call follows in the history and in call.result.
@@ -1395,6 +1631,7 @@ export class Phone extends EventEmitter {
         o: { language?: string; greeting?: string; pin: boolean; context: TalkContext; answer: string; label: string },
     ): void {
         const number = call.number;
+        this.protectedCalls.delete(call); // a conversation now: another alarm may end it
         this.log.info(`Call to ${number}: handed over to the agent`);
         this.setLimit(call, this.config.maxTalkSec ?? 900); // a conversation now, no longer a message
         const rule: IncomingRule = { number, action: 'agent', language: o.language, greeting: o.greeting, pin: o.pin };
@@ -1411,6 +1648,9 @@ export class Phone extends EventEmitter {
         })().catch((e: Error) => this.log.warn(`Call to ${number}: ${e.message}`));
     }
 
+    /**
+     * Plays the message and waits for a digit, or — with speech — also for a spoken answer in the pauses.
+     */
     private async waitForAnswer(
         call: Call,
         audio: Int16Array,
@@ -1564,13 +1804,21 @@ export class Phone extends EventEmitter {
     /**
      * Dials one clean number and keeps the call as the current one until it ends.
      */
-    private async dial(number: string, ringSec?: number): Promise<Call> {
+    private async dial(
+        number: string,
+        m: { ringSec?: number; onCall?: (call: Call) => void },
+        priority: boolean,
+    ): Promise<Call> {
         // an alarm must not wait until the answering machine is done: leave the ringing call to the other phones
         this.waiting?.reject(480, 'Temporarily Unavailable', 'missed', 'the line was needed for an own call');
         const call = new Call(this.callOptions(number));
+        if (priority) {
+            this.protectedCalls.add(call);
+        }
         this.track(call);
+        m.onCall?.(call);
         this.log.info(`Calling ${number}`);
-        await call.dial(clamp(ringSec, 5, 300, this.config.ringSec));
+        await call.dial(clamp(m.ringSec, 5, 300, this.config.ringSec));
         return call;
     }
 
@@ -1608,6 +1856,7 @@ export class Phone extends EventEmitter {
                 if (this.waiting === call) {
                     this.waiting = null;
                 }
+                this.wakeQueue();
             }
             this.emit('call', call);
         });
@@ -1631,7 +1880,7 @@ export class Phone extends EventEmitter {
         });
         this.log.info(
             `Call ${call.direction === 'in' ? 'from' : 'to'} ${call.number || 'unknown'}: ${call.result}` +
-                `${call.reason ? ` (${call.reason})` : ''}, ${call.seconds} s`,
+                `${call.reason ? ` (${call.reason})` : ''}, ${call.seconds} s${call.codec ? `, ${call.codec}` : ''}`,
         );
         return { ok: true, call: call.id, number: call.number, result: call.result, seconds: call.seconds };
     }

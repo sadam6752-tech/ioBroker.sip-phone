@@ -19,7 +19,7 @@ export interface MediaHost {
 }
 
 /**
- * Speech from text as 8 kHz samples.
+ * Speech from text as 16 kHz samples.
  */
 export async function synthesize(
     host: MediaHost,
@@ -128,7 +128,7 @@ export async function readMedia(host: MediaHost, file: string): Promise<Buffer> 
 }
 
 /**
- * Audio from a file as 8 kHz samples.
+ * Audio from a file as 16 kHz samples.
  */
 export async function loadFile(
     host: MediaHost,

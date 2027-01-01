@@ -57,6 +57,8 @@ import { cleanNumber } from './lib/policy';
 import { TtsCache } from './lib/tts-cache';
 import { askPin, keepPinForAgent, LOCK_PER_NUMBER, LOCK_TOTAL, PIN_TRIES, PinGuard, pinOf } from './lib/pin';
 import { contactsOf, rulesOf } from './lib/rules';
+import { alarmsOf, AlarmWatch, fillText, type Alarm } from './lib/alarms';
+import { RegistrationWatch } from './lib/registration-watch';
 import { scriptChoices } from './lib/scripts';
 import { concat, encodeMp3WithFfmpeg, RATE, silence } from './lib/audio/pcm';
 import {
@@ -75,7 +77,7 @@ import {
     type VoicemailMessage,
 } from './lib/voicemail';
 import type { Call } from './lib/call';
-import type { CodecName } from './lib/sip/sdp';
+import { CODECS, type CodecName } from './lib/sip/sdp';
 import type { StatusEvent } from './lib/sip/ua';
 import type { Timers } from './lib/types';
 
@@ -106,6 +108,10 @@ class SipPhone extends utils.Adapter {
     private startError = '';
     private readyDone: () => void = () => undefined;
     private readonly ready = new Promise<void>(resolve => (this.readyDone = resolve));
+    private alarms: AlarmWatch | null = null;
+    private registration: RegistrationWatch | null = null;
+    /** Names of the states of the alarms, for their texts */
+    private readonly alarmNames = new Map<string, string>();
     /** Speech already synthesized: an alarm says the same text again and again */
     private readonly tts = new TtsCache();
     /** Language of the ioBroker system, for conversations without a language of their own */
@@ -147,7 +153,7 @@ class SipPhone extends utils.Adapter {
             const codecs = String(c.codecs || 'PCMA,PCMU')
                 .split(',')
                 .map(s => s.trim().toUpperCase())
-                .filter((s): s is CodecName => s === 'PCMA' || s === 'PCMU');
+                .filter((s): s is CodecName => s in CODECS);
             const rtpPortMin = int(c.rtpPortMin, 1024, 65534, 40000);
             const sys = await this.getForeignObjectAsync('system.config');
             this.systemLanguage = String(sys?.common?.language || 'en');
@@ -182,6 +188,7 @@ class SipPhone extends utils.Adapter {
                     maxCallSec: int(c.maxCallSec, 0, 3600, 120),
                     maxTalkSec: int(c.maxTalkSec, 0, 7200, 900),
                     callsPerHour: int(c.callsPerHour, 0, 1000, 20),
+                    busyWaitSec: int(c.busyWaitSec, 0, 3600, 60),
                     startDelayMs: int(c.startDelayMs, 0, 10_000, 600),
                     confirmDelayMs: int(c.confirmDelayMs, 0, 10_000, 0),
                     incomingRules: rulesOf(c.incomingRules),
@@ -249,6 +256,16 @@ class SipPhone extends utils.Adapter {
                         '(tab Answering machine).',
                 );
             }
+            if (this.config.notifyRegistration !== false && String(this.config.notifyInstance || '').trim()) {
+                this.registration = new RegistrationWatch({
+                    timers,
+                    afterMs: int(c.notifyRegistrationMin, 1, 1440, 10) * 60_000,
+                    lost: (since, error) => this.registrationNotice(since, error),
+                    back: () => void this.background(this.notify(phrasesFor(this.systemLanguage).registrationBack)),
+                });
+                this.registration.set(false); // a start without registration counts too
+            }
+            await this.startAlarms(phone, timers);
             await this.startPhone(phone, true);
         } catch (e) {
             const message = (e as Error).message;
@@ -257,6 +274,142 @@ class SipPhone extends utils.Adapter {
             await this.setState('info.lastError', message, true);
         } finally {
             this.readyDone();
+        }
+    }
+
+    /**
+     * The table "Alarms": subscribes its states and remembers their values, so that only a change rings.
+     */
+    private async startAlarms(phone: Phone, timers: Timers): Promise<void> {
+        const alarms = alarmsOf(this.config.alarms);
+        if (!alarms.length) {
+            return;
+        }
+        for (const a of alarms) {
+            for (const to of a.to) {
+                const who = phone.resolve(to);
+                if ('error' in who) {
+                    this.log.warn(`Alarm for ${a.state}: ${who.error}`);
+                }
+            }
+        }
+        const watch = new AlarmWatch(alarms, {
+            timers,
+            log: this.log,
+            fire: (alarm, value) => void this.background(this.alarm(alarm, value)),
+        });
+        this.alarms = watch; // before the first subscription: no change is lost
+        for (const id of watch.states) {
+            const obj = await this.getForeignObjectAsync(id);
+            if (!obj) {
+                this.log.warn(`Alarm for ${id}: there is no such state`);
+            }
+            const name = obj?.common?.name;
+            this.alarmNames.set(
+                id,
+                (typeof name === 'object' ? name[this.systemLanguage as ioBroker.Languages] || name.en : name) || id,
+            );
+            await this.subscribeForeignStatesAsync(id);
+            watch.seed(id, (await this.getForeignStateAsync(id))?.val);
+        }
+        this.log.info(`Alarms: ${alarms.length}, states watched: ${watch.states.length}`);
+    }
+
+    /**
+     * An alarm of the table: calls its numbers; when nobody could be reached, the messenger of the settings gets it.
+     */
+    private async alarm(a: Alarm, value: unknown): Promise<void> {
+        const phone = this.phone;
+        if (!phone) {
+            return; // stopping
+        }
+        const p = phrasesFor(this.systemLanguage);
+        const spoken =
+            typeof value === 'boolean'
+                ? value
+                    ? p.yes
+                    : p.no
+                : typeof value === 'number'
+                  ? value.toLocaleString(this.systemLanguage, { maximumFractionDigits: 2, useGrouping: false })
+                  : String((value as string | null | undefined) ?? '');
+        const text = fillText(a.text || p.alarmText, { name: this.alarmNames.get(a.state) || a.state, value: spoken });
+        // right after a start of the host the phone is not registered yet
+        for (let i = 0; i < 60 && !phone.registered && this.phone; i++) {
+            await this.delay(1000);
+        }
+        this.log.info(`Alarm for ${a.state} (value ${String(value)}): calling`);
+        // an alarm is not lost because of a long conversation: without priority it waits up to an hour
+        const line = { priority: a.priority, waitSec: 3600 };
+        if (a.confirm) {
+            const language = a.to
+                .map(to => phone.resolve(to))
+                .map(w => ('error' in w ? '' : w.contact?.language || ''))
+                .find(Boolean);
+            const words = phrasesFor(language || this.systemLanguage);
+            const end = /[.!?…]$/.test(text) ? '' : '.';
+            const res = await phone.ask({
+                ...line,
+                to: a.to,
+                text: `${text}${end} ${words.alarmConfirm}`,
+                confirmText: words.alarmConfirmed,
+            });
+            await this.notifyMissed(text, res);
+            return;
+        }
+        // without a confirmation everybody of the list is told
+        for (const to of a.to) {
+            const res = await phone.call({ ...line, to, text });
+            await this.notifyMissed(text, res);
+        }
+    }
+
+    /**
+     * Tells the messenger of the settings about a message that reached nobody.
+     *
+     * @param text the message
+     * @param res the answer of call or ask; nothing is sent when it was heard
+     */
+    private async notifyMissed(text: string, res: object): Promise<void> {
+        const { error, reason, result } = res as { error?: string; reason?: string; result?: string };
+        if (this.config.notifyMissed === false || !this.phone || (!error && (!result || result === 'answered'))) {
+            return;
+        }
+        const p = phrasesFor(this.systemLanguage);
+        await this.notify(
+            reason === 'NO_ANSWER'
+                ? fillError(p.notConfirmed, text, '')
+                : fillError(p.notCalled, text, error || result || ''),
+        );
+    }
+
+    /** The registration is lost for the time of the settings */
+    private registrationNotice(since: number, error: string): void {
+        const time = new Date(since).toLocaleTimeString(this.systemLanguage, { hour: '2-digit', minute: '2-digit' });
+        const text = phrasesFor(this.systemLanguage)
+            .registrationLost.replace('{time}', () => time)
+            .replace('{error}', () => error || this.phone?.getStatus().status || '?');
+        void this.background(this.notify(text));
+    }
+
+    /**
+     * Sends a text to the messenger of the tab Alarms.
+     */
+    private async notify(text: string): Promise<void> {
+        const instance = String(this.config.notifyInstance || '').trim();
+        if (!instance) {
+            return;
+        }
+        const user = String(this.config.notifyUser || '').trim();
+        try {
+            await this.sendToAsync(
+                instance,
+                'send',
+                { text: text.slice(0, 3500), ...(user ? { user } : {}) },
+                { timeout: 60_000 },
+            );
+            this.log.info(`Notice sent to ${instance}`);
+        } catch (e) {
+            this.log.warn(`${instance} did not take the notice "${text}": ${(e as Error).message}`);
         }
     }
 
@@ -1046,7 +1199,7 @@ class SipPhone extends utils.Adapter {
     }
 
     /**
-     * Speech or a file, as 8 kHz samples.
+     * Speech or a file, as 16 kHz samples.
      */
     private loadAudio(m: AudioRequest): Promise<Int16Array> {
         const host: MediaHost = {
@@ -1114,7 +1267,15 @@ class SipPhone extends utils.Adapter {
             .get(key, async () => {
                 const apiKey = await this.ttsApiKey(provider);
                 return serverSynthesize(
-                    { ...server, apiKey: apiKey || undefined },
+                    {
+                        ...server,
+                        apiKey: apiKey || undefined,
+                        // somebody may be on the line: with a fallback a server that hangs is given up sooner
+                        timeoutMs:
+                            String(this.config.ttsFallback || 'voice') === 'none'
+                                ? 30_000
+                                : Math.min(30_000, 10_000 + local.text.length * 30),
+                    },
                     { text: local.text, language, gainDb, ffmpeg },
                 );
             })
@@ -1221,7 +1382,7 @@ class SipPhone extends utils.Adapter {
                 );
                 what = instance;
             }
-            const seconds = (pcm.length / 8000).toFixed(1);
+            const seconds = (pcm.length / RATE).toFixed(1);
             const took = ((Date.now() - started) / 1000).toFixed(1);
             return { result: `OK: ${what} spoke ${seconds} s of speech in ${took} s` };
         } catch (e) {
@@ -1311,6 +1472,9 @@ class SipPhone extends utils.Adapter {
     }
 
     private async onStatus(s: StatusEvent): Promise<void> {
+        if (this.phone) {
+            this.registration?.set(s.registered, s.error);
+        }
         // status first: whoever sees info.connection change finds the matching status
         await this.setState('info.status', s.status, true);
         await this.setState('info.lastError', s.error || '', true);
@@ -1357,7 +1521,10 @@ class SipPhone extends utils.Adapter {
      * Commands written to the states call.*.
      */
     private async onStateChange(id: string, state: ioBroker.State | null | undefined): Promise<void> {
-        if (!state || state.ack) {
+        if (state) {
+            this.alarms?.update(id, state.val);
+        }
+        if (!state || state.ack || !id.startsWith(`${this.namespace}.`)) {
             return;
         }
         const key = id.slice(this.namespace.length + 1);
@@ -1423,6 +1590,12 @@ class SipPhone extends utils.Adapter {
         ) {
             this.log.warn(`${obj.from} asked for ${obj.command} without the agent PIN: the PIN is asked anyway`);
         }
+        if (
+            m.waitSec === undefined &&
+            obj.from === `system.adapter.${String(this.config.agentInstance || 'pi-agent.0')}`
+        ) {
+            m.waitSec = 0; // the agent says that the line is busy instead of being silent for a minute
+        }
         if (obj.command === 'help') {
             answer(helpAnswer());
             return;
@@ -1486,10 +1659,10 @@ class SipPhone extends utils.Adapter {
         }
         switch (obj.command) {
             case 'call':
-                await this.longCommand(phone.call(m as unknown as CallRequest), m.wait === true, answer);
+                await this.placeCall(m, q => phone.call(q as unknown as CallRequest), m.wait === true, false, answer);
                 return;
             case 'ask':
-                await this.longCommand(phone.ask(m as unknown as AskRequest), m.wait !== false, answer);
+                await this.placeCall(m, q => phone.ask(q as unknown as AskRequest), m.wait !== false, true, answer);
                 return;
             case 'say':
                 return answer(await phone.say(m));
@@ -1518,7 +1691,11 @@ class SipPhone extends utils.Adapter {
             case 'testCall': {
                 const number = cleanNumber(m.number);
                 const text = (typeof m.text === 'string' && m.text.trim()) || 'This is a test call of ioBroker.';
-                const res = await this.longCommand(phone.call({ to: number, text }), false, () => undefined);
+                const res = await this.longCommand(
+                    phone.call({ to: number, text, waitSec: 0 }),
+                    false,
+                    () => undefined,
+                );
                 return answer(
                     res.error
                         ? { error: res.error }
@@ -1529,13 +1706,50 @@ class SipPhone extends utils.Adapter {
     }
 
     /**
+     * call and ask of a script or an agent: the answer, and the notice to the messenger when nobody was reached.
+     *
+     * @param m the message
+     * @param run starts it
+     * @param wait answer only at the end
+     * @param notify send the notice when the message does not say so
+     * @param answer sends the answer
+     */
+    private async placeCall(
+        m: Record<string, unknown>,
+        run: (m: Record<string, unknown>) => Promise<object>,
+        wait: boolean,
+        notify: boolean,
+        answer: (res: object) => void,
+    ): Promise<void> {
+        let id: string | undefined;
+        const text = [m.text, m.file].find(v => typeof v === 'string' && v) as string | undefined;
+        const task = run({ ...m, onCall: (call: Call) => (id = call.id) });
+        if (typeof m.notify === 'boolean' ? m.notify : notify) {
+            void this.background(
+                task.then(async res => {
+                    // a wrong name is an error of the sender, who can correct it
+                    if (!['NOT_FOUND', 'AMBIGUOUS'].includes(String((res as Answer).reason))) {
+                        await this.notifyMissed((text || '').slice(0, 1000), res);
+                    }
+                }),
+            );
+        }
+        await this.longCommand(task, wait, answer, () => id);
+    }
+
+    /**
      * Answers a long command: at the end, or after 15 s with {ok, pending} while it goes on.
      *
      * The answer comes only at the end when wait is true.
      *
      * @returns The answer that was sent
      */
-    private async longCommand(task: Promise<object>, wait: boolean, answer: (res: object) => void): Promise<Answer> {
+    private async longCommand(
+        task: Promise<object>,
+        wait: boolean,
+        answer: (res: object) => void,
+        callId: () => string | undefined = () => this.phone?.current?.id,
+    ): Promise<Answer> {
         if (wait) {
             const res = (await task) as Answer;
             answer(res);
@@ -1551,7 +1765,8 @@ class SipPhone extends utils.Adapter {
             answer(res);
             return res;
         }
-        const pending = { ok: true, pending: true, call: this.phone?.current?.id };
+        const call = callId();
+        const pending = { ok: true, pending: true, ...(call ? { call } : { queued: true }) };
         answer(pending);
         void this.background(task);
         return pending;
@@ -1578,6 +1793,7 @@ class SipPhone extends utils.Adapter {
                 this.log.warn(`Start failed again: ${message}`);
             }
             this.startError = message;
+            this.registration?.set(false, message);
             await this.setState('info.status', 'failed', true);
             await this.setState('info.lastError', message, true);
             this.startTimer = this.setTimeout(() => {
@@ -1598,6 +1814,8 @@ class SipPhone extends utils.Adapter {
             this.clearInterval(this.durationTimer);
             this.clearTimeout(this.idleTimer);
             this.clearTimeout(this.startTimer);
+            this.alarms?.stop();
+            this.registration?.stop();
             const phone = this.phone;
             this.phone = null;
             const done = (): void => {
@@ -1639,6 +1857,11 @@ function voicemailInstructions(language: string): string {
         'When you have the message, or the caller does not want to leave one, thank them, say goodbye and end that ' +
         'answer with [[HANGUP]].'
     );
+}
+
+/** {text} and {error} of a notice; functions, because $ has a meaning in a replacement text */
+function fillError(notice: string, text: string, error: string): string {
+    return notice.replace('{error}', () => error).replace('{text}', () => text);
 }
 
 /**

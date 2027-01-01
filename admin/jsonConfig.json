@@ -218,10 +218,15 @@
                 "codecs": {
                     "type": "select",
                     "label": "Codecs",
+                    "help": "G.722 sounds clearer. When the other side does not support it, PCMA is used.",
                     "options": [
                         {
                             "value": "PCMA,PCMU",
                             "label": "PCMA, then PCMU"
+                        },
+                        {
+                            "value": "G722,PCMA,PCMU",
+                            "label": "G.722 (HD voice), then PCMA, PCMU"
                         },
                         {
                             "value": "PCMU,PCMA",
@@ -673,6 +678,18 @@
                     "lg": 3,
                     "xl": 3
                 },
+                "busyWaitSec": {
+                    "type": "number",
+                    "label": "Wait for a free line (s)",
+                    "help": "There is one call at a time. A call of a script waits this long for the end of the running one; 0 = it fails at once.",
+                    "min": 0,
+                    "max": 3600,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
                 "_barring": {
                     "type": "staticText",
                     "text": "Also set a call barring for paid and foreign numbers for this device in the FRITZ!Box as a second protection.",
@@ -682,6 +699,127 @@
                     "md": 12,
                     "lg": 12,
                     "xl": 12
+                }
+            }
+        },
+        "_alarms": {
+            "type": "panel",
+            "label": "Alarms",
+            "items": {
+                "alarms": {
+                    "type": "table",
+                    "label": "Alarms without a script",
+                    "help": "The phone calls when the condition of a state becomes true, not again while it stays true and not at the start of the adapter. {name} and {value} in the text are replaced by the name and the value of the state.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        { "type": "checkbox", "attr": "active", "title": "Active", "width": "6%", "default": true },
+                        { "type": "objectId", "attr": "state", "title": "State", "width": "20%", "filter": false, "sort": false, "default": "" },
+                        {
+                            "type": "select",
+                            "attr": "condition",
+                            "title": "Condition",
+                            "width": "11%",
+                            "default": "true",
+                            "options": [
+                                { "value": "true", "label": "is on (true)" },
+                                { "value": "false", "label": "is off (false)" },
+                                { "value": "eq", "label": "is equal to" },
+                                { "value": "ne", "label": "is not equal to" },
+                                { "value": "gt", "label": "is greater than" },
+                                { "value": "lt", "label": "is less than" },
+                                { "value": "change", "label": "changes" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "attr": "value",
+                            "title": "Value",
+                            "width": "7%",
+                            "filter": false,
+                            "sort": false,
+                            "disabled": "['eq', 'ne', 'gt', 'lt'].indexOf(data.condition) === -1",
+                            "default": ""
+                        },
+                        { "type": "number", "attr": "holdSec", "title": "For at least (s)", "width": "7%", "min": 0, "max": 86400, "default": 0 },
+                        { "type": "text", "attr": "text", "title": "Text (empty = name and value)", "width": "20%", "filter": false, "sort": false, "default": "" },
+                        { "type": "text", "attr": "to", "title": "Call (numbers or contacts, separated by commas)", "width": "13%", "filter": false, "sort": false, "default": "" },
+                        { "type": "checkbox", "attr": "confirm", "title": "Confirm with a key", "width": "5%", "default": true },
+                        { "type": "checkbox", "attr": "priority", "title": "Ends a running call", "width": "5%", "default": true },
+                        { "type": "number", "attr": "pauseMin", "title": "Pause between alarms (min)", "width": "6%", "min": 0, "max": 1440, "default": 5 }
+                    ]
+                },
+                "_alarmsInfo": {
+                    "type": "staticText",
+                    "text": "Confirm with a key: the numbers are called one after the other until somebody presses a key. Without it everybody is called once.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "notifyInstance": {
+                    "type": "instance",
+                    "adapter": "telegram",
+                    "label": "Messages of the phone to",
+                    "help": "Used when a call was not possible. Empty = no messages.",
+                    "allowDeactivate": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "notifyUser": {
+                    "type": "text",
+                    "label": "Only to this user (empty = all)",
+                    "help": "User name or first name as in the Telegram adapter",
+                    "hidden": "!data.notifyInstance",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "notifyMissed": {
+                    "type": "checkbox",
+                    "label": "When nobody confirmed or the call was not possible",
+                    "hidden": "!data.notifyInstance",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "notifyRegistration": {
+                    "type": "checkbox",
+                    "label": "When the phone is no longer registered",
+                    "hidden": "!data.notifyInstance",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "notifyRegistrationMin": {
+                    "type": "number",
+                    "label": "Not registered for at least (min)",
+                    "min": 1,
+                    "max": 1440,
+                    "hidden": "!data.notifyInstance || !data.notifyRegistration",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
                 }
             }
         },

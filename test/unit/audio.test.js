@@ -51,7 +51,7 @@ describe('G.711', () => {
 });
 
 describe('PCM', () => {
-    it('reads a 22.05 kHz WAV of Piper and resamples it to 8 kHz', async () => {
+    it('reads a 22.05 kHz WAV of Piper and resamples it to 16 kHz', async () => {
         const src = new Int16Array(22050); // one second
         for (let i = 0; i < src.length; i++) {
             src[i] = Math.round(Math.sin((2 * Math.PI * 440 * i) / 22050) * 10000);
@@ -59,18 +59,18 @@ describe('PCM', () => {
         const parsed = parseWav(wav(src, 22050));
         assert.equal(parsed.rate, 22050);
         const out = await decodeAudio(wav(src, 22050));
-        assert.equal(out.length, 8000);
+        assert.equal(out.length, 16_000);
         const peak = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
         assert.ok(peak > 8000 && peak < 11000, `peak ${peak}`);
     });
 
     it('applies the gain', () => {
-        const out = toPhone(new Float32Array([0.1, 0.1]), 8000, 6);
+        const out = toPhone(new Float32Array([0.1, 0.1]), 16_000, 6);
         assert.ok(Math.abs(out[0] - 6538) < 20, String(out[0]));
     });
 
     it('makes a tone of the right length', () => {
-        assert.equal(tone(440, 250).length, 2000);
+        assert.equal(tone(440, 250).length, 4000);
     });
 
     it('refuses something that is not a WAV', () => {
@@ -95,7 +95,7 @@ describe('PCM', () => {
             'pipe:1',
         ]);
         const pcm = await decodeAudio(mp3, { ffmpeg });
-        assert.ok(pcm.length > 7000 && pcm.length < 9500, `length ${pcm.length}`);
+        assert.ok(pcm.length > 15_000 && pcm.length < 18_000, `length ${pcm.length}`);
         assert.ok(Math.max(...pcm) > 1000);
     });
 });

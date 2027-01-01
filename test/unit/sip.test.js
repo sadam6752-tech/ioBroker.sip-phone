@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const sip = require('../../build/lib/sip/message');
 const { parseChallenge, authorize } = require('../../build/lib/sip/digest');
-const { buildSdp, parseSdp, pickCodec } = require('../../build/lib/sip/sdp');
+const { answerCodecs, buildSdp, parseSdp, pickCodec } = require('../../build/lib/sip/sdp');
 const srtp = require('../../build/lib/srtp');
 
 // the INVITE of the FRITZ!Box 6590 from stage 0 (shortened)
@@ -209,6 +209,19 @@ describe('SDP', () => {
         assert.ok(media);
         assert.equal(media.telephoneEvent, 101);
         assert.equal(media.direction, 'sendrecv');
+    });
+});
+
+describe('SDP with G.722', () => {
+    it('offers it with the clock 8000, and answers with the chosen codec first and only with offered ones', () => {
+        const offer = buildSdp({ address: '1.2.3.4', port: 4000, codecs: ['G722', 'PCMA', 'PCMU'] });
+        assert.match(offer, /m=audio 4000 RTP\/AVP 9 8 0\r\n/);
+        assert.match(offer, /a=rtpmap:9 G722\/8000/);
+        const media = parseSdp(offer);
+        assert.deepEqual(pickCodec(media, ['PCMA', 'G722']), { name: 'G722', pt: 9 });
+        assert.deepEqual(pickCodec(media, ['PCMA', 'PCMU']), { name: 'PCMA', pt: 8 }, 'not without the setting');
+        const narrow = parseSdp(buildSdp({ address: '1.2.3.4', port: 4000, codecs: ['PCMU', 'PCMA'] }));
+        assert.deepEqual(answerCodecs(narrow, ['G722', 'PCMA', 'PCMU'], 'PCMU'), ['PCMU', 'PCMA']);
     });
 });
 

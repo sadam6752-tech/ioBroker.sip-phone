@@ -25,15 +25,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** 20 ms frames of a signal */
 function frames(pcm) {
     const out = [];
-    for (let i = 0; i + 160 <= pcm.length; i += 160) {
-        out.push(pcm.subarray(i, i + 160));
+    for (let i = 0; i + 320 <= pcm.length; i += 320) {
+        out.push(pcm.subarray(i, i + 320));
     }
     return out;
 }
 
 /** Low noise like a phone line */
 function noise(ms, level = 60) {
-    const out = new Int16Array(ms * 8);
+    const out = new Int16Array(ms * 16);
     for (let i = 0; i < out.length; i++) {
         out[i] = Math.round((Math.random() * 2 - 1) * level);
     }
@@ -51,7 +51,7 @@ describe('VAD', () => {
             }
         }
         assert.equal(got.length, 1);
-        const ms = got[0].length / 8;
+        const ms = got[0].length / 16;
         // 800 ms speech + up to 300 ms before + 200 ms of the pause
         assert.ok(ms >= 900 && ms <= 1400, `${ms} ms`);
     });
@@ -69,7 +69,7 @@ describe('VAD', () => {
         for (const f of frames(tone(300, 5000))) {
             got = vad.push(f) || got;
         }
-        assert.ok(got && got.length / 8 <= 2000);
+        assert.ok(got && got.length / 16 <= 2000);
     });
 });
 
@@ -110,7 +110,7 @@ describe('Words of the phone', () => {
     it('writes a WAV file', () => {
         const wav = toWav(new Int16Array(800));
         assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
-        assert.equal(wav.readUInt32LE(24), 8000);
+        assert.equal(wav.readUInt32LE(24), 16_000);
         assert.equal(wav.length, 44 + 1600);
     });
 });
@@ -125,7 +125,7 @@ function fakeCall() {
     call.rtp = new EventEmitter();
     call.rtp.play = async pcm => {
         call.played.push(pcm.length);
-        await sleep(Math.min(200, pcm.length / 8));
+        await sleep(Math.min(200, pcm.length / 16));
     };
     call.rtp.stopPlaying = () => undefined;
     call.hangups = 0;

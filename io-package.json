@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.2.5",
+        "version": "0.3.0",
         "news": {
+            "0.3.0": {
+                "en": "Alarms without a script: a table calls people when a state meets a condition. Important calls end a running call, others wait for a free line. Telegram message when nobody confirmed or the registration is lost. HD voice with G.722",
+                "de": "Alarme ohne Skript: Eine Tabelle ruft an, wenn ein Datenpunkt eine Bedingung erfüllt. Wichtige Anrufe beenden ein laufendes Gespräch, andere warten auf die freie Leitung. Telegram-Meldung, wenn niemand bestätigt oder die Anmeldung verloren geht. HD-Telefonie mit G.722",
+                "ru": "Тревоги без скрипта: таблица звонит, когда состояние выполняет условие. Важные звонки прерывают идущий разговор, остальные ждут свободную линию. Сообщение в Telegram, если никто не подтвердил или потеряна регистрация. HD-звук с G.722",
+                "pt": "Alarmes sem script: uma tabela liga quando um estado cumpre uma condição. Chamadas importantes terminam a chamada em curso, as outras esperam pela linha livre. Mensagem no Telegram quando ninguém confirma ou o registo se perde. Voz HD com G.722",
+                "nl": "Alarmen zonder script: een tabel belt wanneer een datapunt aan een voorwaarde voldoet. Belangrijke oproepen beëindigen een lopend gesprek, andere wachten op een vrije lijn. Telegram-bericht als niemand bevestigt of de registratie wegvalt. HD-spraak met G.722",
+                "fr": "Alarmes sans script : un tableau appelle quand un état remplit une condition. Les appels importants mettent fin à l'appel en cours, les autres attendent une ligne libre. Message Telegram si personne ne confirme ou si l'enregistrement est perdu. Voix HD avec G.722",
+                "it": "Allarmi senza script: una tabella chiama quando uno stato soddisfa una condizione. Le chiamate importanti terminano quella in corso, le altre attendono la linea libera. Messaggio Telegram se nessuno conferma o la registrazione si perde. Voce HD con G.722",
+                "es": "Alarmas sin script: una tabla llama cuando un estado cumple una condición. Las llamadas importantes terminan la que está en curso, las demás esperan una línea libre. Mensaje de Telegram si nadie confirma o se pierde el registro. Voz HD con G.722",
+                "pl": "Alarmy bez skryptu: tabela dzwoni, gdy stan spełnia warunek. Ważne połączenia kończą trwającą rozmowę, pozostałe czekają na wolną linię. Wiadomość w Telegramie, gdy nikt nie potwierdzi lub utracono rejestrację. Głos HD z G.722",
+                "uk": "Тривоги без скрипту: таблиця дзвонить, коли стан виконує умову. Важливі дзвінки переривають поточну розмову, інші чекають на вільну лінію. Повідомлення в Telegram, якщо ніхто не підтвердив або втрачено реєстрацію. HD-звук із G.722",
+                "zh-cn": "无需脚本的警报：状态满足条件时按表格拨打电话。重要呼叫会结束正在进行的通话，其他呼叫等待线路空闲。无人确认或注册丢失时发送 Telegram 消息。支持 G.722 高清语音"
+            },
             "0.2.5": {
                 "en": "The script of a rule for incoming calls is chosen from a list, also without the expert mode of admin",
                 "de": "Das Skript einer Regel für eingehende Anrufe wird aus einer Liste gewählt, auch ohne den Expertenmodus des Admin",
@@ -80,19 +93,6 @@
                 "pl": "Menu głosowe przez skrypt lub Blockly, przełączanie rozmów; bezpośredni dostawcy SIP, TLS i SRTP (opcjonalnie); reguły i kontakty można wyłączać; podziękowania dla ipod86",
                 "uk": "Голосові меню через скрипт або Blockly, з'єднання з іншим номером; прямі SIP-провайдери, TLS і SRTP (за бажанням); правила й контакти можна вимикати; дякуємо ipod86",
                 "zh-cn": "通过脚本或 Blockly 的语音菜单、转接电话；直接连接 SIP 运营商、TLS 和 SRTP（可选）；规则和联系人可停用；感谢 ipod86"
-            },
-            "0.1.9": {
-                "en": "Answering machine: greeting, recording with text, notice to Telegram, listening by phone (key 3 after the PIN); thanks to ipod86",
-                "de": "Anrufbeantworter: Ansage, Aufnahme mit Text, Hinweis an Telegram, Abhören per Telefon (Taste 3 nach der PIN); danke an ipod86",
-                "ru": "Автоответчик: приветствие, запись с текстом, уведомление в Telegram, прослушивание по телефону (клавиша 3 после PIN); спасибо ipod86",
-                "pt": "Atendedor de chamadas: saudação, gravação com texto, aviso no Telegram, audição por telefone (tecla 3 após o PIN); obrigado a ipod86",
-                "nl": "Antwoordapparaat: begroeting, opname met tekst, melding naar Telegram, afluisteren via de telefoon (toets 3 na de pincode); dank aan ipod86",
-                "fr": "Répondeur : annonce, enregistrement avec texte, avis sur Telegram, écoute par téléphone (touche 3 après le code PIN) ; merci à ipod86",
-                "it": "Segreteria telefonica: saluto, registrazione con testo, avviso su Telegram, ascolto per telefono (tasto 3 dopo il PIN); grazie a ipod86",
-                "es": "Contestador: saludo, grabación con texto, aviso a Telegram, escucha por teléfono (tecla 3 después del PIN); gracias a ipod86",
-                "pl": "Automatyczna sekretarka: powitanie, nagranie z tekstem, powiadomienie w Telegramie, odsłuch przez telefon (klawisz 3 po kodzie PIN); podziękowania dla ipod86",
-                "uk": "Автовідповідач: привітання, запис із текстом, сповіщення в Telegram, прослуховування телефоном (клавіша 3 після PIN); дякуємо ipod86",
-                "zh-cn": "电话答录机：问候语、录音及文字、Telegram 通知、通过电话收听（输入 PIN 后按 3 键）；感谢 ipod86"
             }
         },
         "titleLang": {
@@ -224,6 +224,13 @@
         "ringSec": 30,
         "maxCallSec": 120,
         "callsPerHour": 20,
+        "busyWaitSec": 60,
+        "alarms": [],
+        "notifyInstance": "",
+        "notifyUser": "",
+        "notifyMissed": true,
+        "notifyRegistration": true,
+        "notifyRegistrationMin": 10,
         "incomingRules": [],
         "agentPin": "",
         "incomingDefault": "ignore",

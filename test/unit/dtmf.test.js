@@ -3,8 +3,10 @@
 const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
 const { DtmfDetector, KeyFilter } = require('../../build/lib/audio/dtmf');
-const { concat, silence } = require('../../build/lib/audio/pcm');
+const { concat } = require('../../build/lib/audio/pcm');
 const g711 = require('../../build/lib/audio/g711');
+const { G722Encoder } = require('../../build/lib/audio/g722');
+const { Up2 } = require('../../build/lib/audio/resample');
 const { RtpSession } = require('../../build/lib/rtp');
 const { SrtpContext, newKeySalt } = require('../../build/lib/srtp');
 const { askPin } = require('../../build/lib/pin');
@@ -15,6 +17,8 @@ const timers = { setTimeout, clearTimeout, setInterval, clearInterval };
 const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/** Silence at 8 kHz, as the tones are looked for */
+const silence = ms => new Int16Array(ms * 8);
 const ROWS = ['123', '456', '789', '*0#'];
 
 /** The tone of a key */
@@ -243,6 +247,23 @@ describe('DTMF tones in an RTP stream', () => {
         await send(packets(typed('12')));
         await send(packets(typed('34'), 'PCMU', { seq: 200, ts: 50_000 }));
         assert.equal(got, '1234');
+    });
+
+    it('G.722', async () => {
+        await start(true);
+        const up = new Up2();
+        const encoder = new G722Encoder();
+        let samples = 0;
+        rtp.on('audio', pcm => (samples += pcm.length));
+        const list = packets(typed('1234567890*#')).map(p => {
+            const wide = up.push(g711.decode(p.subarray(12), 'PCMA'));
+            const packet = Buffer.concat([p.subarray(0, 12), encoder.encode(wide)]);
+            packet[1] = 9;
+            return packet;
+        });
+        await send(list);
+        assert.equal(got, '1234567890*#');
+        assert.equal(samples, list.length * 320, '16 kHz');
     });
 
     it('SRTP', async () => {
