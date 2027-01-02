@@ -486,7 +486,7 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.3.1 (2027-01-02)
 
 - (@Brainbug01) Key tones in the audio: the keys of a mobile phone are recognized on a line with the codec G.722 too
 
@@ -509,10 +509,6 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 ### 0.2.3 (2026-12-26)
 
 - (@sadam6752-tech) The help for AI agents describes the command `route` (voice menus) and the answering machine
-
-### 0.2.2 (2026-12-26)
-
-- (@Brainbug01) Keys of a mobile phone that arrive only as tones in the voice are recognized, e.g. for a PIN; can be switched off on the tab Audio
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "news": {
+            "0.3.1": {
+                "en": "Keys of a mobile phone that arrive as tones, e.g. for the PIN, are recognized with the codec G.722 too",
+                "de": "Tasten vom Handy, die als Töne ankommen, z. B. für die PIN, werden auch mit dem Codec G.722 erkannt",
+                "ru": "Клавиши мобильного телефона, которые приходят как тоны, например для PIN, распознаются и с кодеком G.722",
+                "pt": "As teclas de um telemóvel que chegam como tons, por exemplo para o PIN, são reconhecidas também com o codec G.722",
+                "nl": "Toetsen van een mobiele telefoon die als tonen binnenkomen, bijvoorbeeld voor de pincode, worden ook met de codec G.722 herkend",
+                "fr": "Les touches d'un téléphone mobile qui arrivent sous forme de tonalités, par exemple pour le code PIN, sont aussi reconnues avec le codec G.722",
+                "it": "I tasti di un cellulare che arrivano come toni, ad esempio per il PIN, vengono riconosciuti anche con il codec G.722",
+                "es": "Las teclas de un teléfono móvil que llegan como tonos, por ejemplo para el PIN, se reconocen también con el códec G.722",
+                "pl": "Klawisze telefonu komórkowego, które docierają jako tony, np. dla kodu PIN, są rozpoznawane także z kodekiem G.722",
+                "uk": "Клавіші мобільного телефону, які надходять як тони, наприклад для PIN, розпізнаються і з кодеком G.722",
+                "zh-cn": "使用 G.722 编解码器时，也能识别手机以音频音调发送的按键（例如用于输入 PIN）"
+            },
             "0.3.0": {
                 "en": "Alarms without a script: a table calls people when a state meets a condition. Important calls end a running call, others wait for a free line. Telegram message when nobody confirmed or the registration is lost. HD voice with G.722",
                 "de": "Alarme ohne Skript: Eine Tabelle ruft an, wenn ein Datenpunkt eine Bedingung erfüllt. Wichtige Anrufe beenden ein laufendes Gespräch, andere warten auf die freie Leitung. Telegram-Meldung, wenn niemand bestätigt oder die Anmeldung verloren geht. HD-Telefonie mit G.722",
@@ -80,19 +93,6 @@
                 "pl": "Menu głosowe: PIN reguły skryptu jest wymagany przed menu; dla menu dostępnych dla wszystkich wyłącz go w regule",
                 "uk": "Голосові меню: PIN правила зі скриптом запитується перед меню; для меню, відкритих для всіх, вимкніть його в правилі",
                 "zh-cn": "语音菜单：脚本规则的 PIN 会在进入菜单前询问；对所有人开放的菜单请在规则中关闭"
-            },
-            "0.2.0": {
-                "en": "Voice menus by script or Blockly, putting through; direct SIP providers, TLS and SRTP (opt-in); rules and contacts can be switched off; thanks to ipod86",
-                "de": "Sprachmenüs per Skript oder Blockly, Weiterverbinden; direkte SIP-Anbieter, TLS und SRTP (optional); Regeln und Kontakte abschaltbar; danke an ipod86",
-                "ru": "Голосовые меню через скрипт или Blockly, соединение с другим номером; прямые SIP-провайдеры, TLS и SRTP (по желанию); правила и контакты можно отключать; спасибо ipod86",
-                "pt": "Menus de voz por script ou Blockly, transferência de chamadas; operadores SIP diretos, TLS e SRTP (opcional); regras e contactos podem ser desativados; obrigado a ipod86",
-                "nl": "Spraakmenu's via script of Blockly, doorverbinden; directe SIP-providers, TLS en SRTP (optioneel); regels en contacten uitschakelbaar; dank aan ipod86",
-                "fr": "Menus vocaux par script ou Blockly, transfert d'appel ; fournisseurs SIP directs, TLS et SRTP (en option) ; règles et contacts désactivables ; merci à ipod86",
-                "it": "Menu vocali con script o Blockly, trasferimento di chiamata; provider SIP diretti, TLS e SRTP (facoltativi); regole e contatti disattivabili; grazie a ipod86",
-                "es": "Menús de voz por script o Blockly, transferencia de llamadas; proveedores SIP directos, TLS y SRTP (opcional); reglas y contactos desactivables; gracias a ipod86",
-                "pl": "Menu głosowe przez skrypt lub Blockly, przełączanie rozmów; bezpośredni dostawcy SIP, TLS i SRTP (opcjonalnie); reguły i kontakty można wyłączać; podziękowania dla ipod86",
-                "uk": "Голосові меню через скрипт або Blockly, з'єднання з іншим номером; прямі SIP-провайдери, TLS і SRTP (за бажанням); правила й контакти можна вимикати; дякуємо ipod86",
-                "zh-cn": "通过脚本或 Blockly 的语音菜单、转接电话；直接连接 SIP 运营商、TLS 和 SRTP（可选）；规则和联系人可停用；感谢 ipod86"
             }
         },
         "titleLang": {

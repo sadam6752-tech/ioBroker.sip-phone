@@ -1,5 +1,9 @@
 # Older changes
 
+### 0.2.2 (2026-12-26)
+
+- (@Brainbug01) Keys of a mobile phone that arrive only as tones in the voice are recognized, e.g. for a PIN; can be switched off on the tab Audio
+
 ### 0.2.1 (2026-12-26)
 
 - (@sadam6752-tech) Voice menus: the column PIN of a rule with a script is no longer ignored, the PIN is asked before the menu; for a menu that everybody may use, switch it off in the rule
