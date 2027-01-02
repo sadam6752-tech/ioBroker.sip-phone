@@ -74,7 +74,7 @@ tests.integration(path.join(__dirname, '..'), {
                 // changeAdapterConfig makes an object of a table
                 const instance = await harness.objects.getObjectAsync('system.adapter.sip-phone.0');
                 instance.native.alarms = [
-                    { state: 'test.0.leak', condition: 'true', text: '{name} is wet', to: '**620' },
+                    { state: 'test.0.leak', condition: 'true', text: '{name} is wet', to: '**620', confirmKey: '1' },
                 ];
                 await harness.objects.setObjectAsync(instance._id, instance);
                 await harness.startAdapterAndWait(true);
@@ -165,7 +165,7 @@ tests.integration(path.join(__dirname, '..'), {
                 await harness.states.setStateAsync('test.0.leak', { val: true, ack: true });
                 assert.match(String(await notice), /Nobody confirmed.*Cellar is wet/);
                 assert.ok(calls() > 0);
-                assert.ok(spoken.includes('Cellar is wet. Press any key to confirm.'), spoken.join(' | '));
+                assert.ok(spoken.includes('Cellar is wet. Press 1 to confirm.'), spoken.join(' | '));
             });
         });
     },

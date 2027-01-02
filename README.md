@@ -198,7 +198,8 @@ The table on the tab **Alarms** calls when a state meets a condition — no scri
 | For at least (s)        | The condition must last this long first (a door that stays open)                                                |
 | Text                    | `{name}` and `{value}` are replaced; empty = name and value of the state                                        |
 | Call                    | Numbers of the allow list or names of contacts, separated by commas                                             |
-| Confirm with a key      | On: one number after the other until somebody presses any key. Off: everybody is called once                    |
+| Confirm with a key      | On: one number after the other until somebody presses the key. Off: everybody is called once                    |
+| Key                     | Any key, or one digit: then only this digit confirms, and the message names it ("Press 1 to confirm")           |
 | Ends a running call     | On: the alarm interrupts a running call (`priority`). Off: it waits up to an hour for the line                  |
 | Pause between alarms    | A further alarm of the row within this time waits until it is over, and rings only if the condition still holds |
 
@@ -352,6 +353,11 @@ to main menu
         else:  break out of the loop
 ```
 
+**Every loop of a menu needs the last branch** (`else: break out of the loop`), in the submenus too: when the caller hangs up,
+**key pressed** gives an empty text at once, and a loop that goes on then never ends. As a safety net such a loop is
+slowed down after 60 commands and a warning is logged; the blocks stop it after 50 (a script made with a version before
+0.3.2 gets this when it is saved again in the Blockly editor).
+
 A complete menu in Blockly (German, by ipod86): the trigger, the main menu, and the submenus for the weather, the
 house and the answering machine:
 
@@ -486,6 +492,11 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
     ### **WORK IN PROGRESS**
 -->
 
+### 0.3.2 (2027-01-02)
+
+- (@sadam6752-tech) Alarms without a script: the key that confirms can be chosen; before, every key confirmed
+- (@sadam6752-tech) Voice menus: a loop that goes on after the caller hung up no longer keeps the CPU busy, and a warning names it; the blocks of Blockly stop it once the script is saved again
+
 ### 0.3.1 (2027-01-02)
 
 - (@Brainbug01) Key tones in the audio: the keys of a mobile phone are recognized on a line with the codec G.722 too
@@ -505,10 +516,6 @@ The FRITZ!Box speaks only UDP to its IP phones: leave it at UDP without SRTP.
 ### 0.2.4 (2026-12-30)
 
 - (@sadam6752-tech) Pauses use the timer method of the adapter base class (repository checker S5051); dependencies updated
-
-### 0.2.3 (2026-12-26)
-
-- (@sadam6752-tech) The help for AI agents describes the command `route` (voice menus) and the answering machine
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

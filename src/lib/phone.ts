@@ -92,6 +92,14 @@ const MAX_DELAY_MS = 10_000;
 export const ROUTE_WAIT_MS = 3000;
 /** A connected call of the scripts is hung up when no script command comes for this long */
 const ROUTE_IDLE_MS = 60_000;
+/**
+ * A menu that repeats without looking at the answers never ends after the caller hung up: every command fails at once
+ * and the next one follows. So many commands for a call that is over are answered at once, enough for a menu that ends;
+ * the blocks of Blockly stop a little earlier (admin/blockly.js).
+ */
+export const ROUTE_LATE_MAX = 60;
+/** All further ones are answered only after this time */
+export const ROUTE_LATE_MS = 600_000;
 /** Pause after each message of a script */
 const ROUTE_PAUSE_MS = 800;
 /** A call of the scripts rings at least this long before it is answered: the Telekom hangs up an answer within ms */
@@ -386,6 +394,8 @@ export class Phone extends EventEmitter {
     current: Call | null = null;
     /** The incoming call the scripts route (rule action "script") */
     private routed: Routed | null = null;
+    /** Commands of scripts for calls that are over, by call id ('' = without one) */
+    private readonly lateCommands = new Map<string, number>();
     /** Further calls of the phone: the second leg of a transfer */
     private readonly legs = new Map<string, Call>();
     /** The current call while it only rings for the answering machine: an own call may take the line */
@@ -641,6 +651,7 @@ export class Phone extends EventEmitter {
         // the answering machine of the default action records the call itself
         let recordedElsewhere = false;
         this.routed = r;
+        this.lateCommands.delete('');
         call.on('dtmf', (d: string) => {
             if (r.pin !== 'open') {
                 r.digits.push(d); // the PIN itself is never a key of the menu
@@ -738,10 +749,39 @@ export class Phone extends EventEmitter {
     }
 
     /**
-     * A command of a script for the call it was handed: answer, play, ask for a key, put through, agent, answering
-     * machine or end. Long actions answer when they are over.
+     * A command of a script for the call it was handed. A script that goes on and on after the end of the call gets its
+     * answers late, otherwise its loop keeps both processes busy.
      */
     async route(m: RouteRequest): Promise<Record<string, unknown>> {
+        const res = await this.routeNow(m);
+        const id = String(m.call || '');
+        const r = this.routed;
+        if (!res.error || (r && r.call.state !== 'ended' && (!id || id === r.call.id))) {
+            return res;
+        }
+        const count = (this.lateCommands.get(id) || 0) + 1;
+        this.lateCommands.set(id, count);
+        if (this.lateCommands.size > 20) {
+            this.lateCommands.delete(this.lateCommands.keys().next().value as string);
+        }
+        if (count <= ROUTE_LATE_MAX) {
+            return res;
+        }
+        if (count === ROUTE_LATE_MAX + 1) {
+            this.log.warn(
+                `A script sent more than ${ROUTE_LATE_MAX} commands for a call that is over and gets its answers late ` +
+                    'from now on. Probably a loop of its voice menu does not end when the caller hangs up: ' +
+                    'leave the loop when no key was pressed, then restart the javascript instance.',
+            );
+        }
+        await new Promise<void>(resolve => this.timers.setTimeout(() => resolve(), ROUTE_LATE_MS));
+        return res;
+    }
+
+    /**
+     * Answer, play, ask for a key, put through, agent, answering machine or end. Long actions answer when they are over.
+     */
+    private async routeNow(m: RouteRequest): Promise<Record<string, unknown>> {
         const r = this.routed;
         if (!r || (m.call && m.call !== r.call.id)) {
             return { error: 'No such call (it ended or was not handed to the scripts)', reason: 'NOT_FOUND' };

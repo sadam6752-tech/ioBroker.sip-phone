@@ -725,9 +725,21 @@ function sipphoneDefinitions() {
     const js = sipphoneJs();
     const code =
         'var sipCall = null;\n' +
+        "var sipLate = { id: '', count: 0 };\n" +
         'function sipRoute(msg, ms) {\n' +
         "    if (!sipCall) { return Promise.resolve({ error: 'no call' }); }\n" +
-        "    return new Promise(resolve => sendTo(sipCall.adapter, 'route', Object.assign({ call: sipCall.id }, msg), { timeout: ms || 3600000 }, res => resolve(res || {})));\n" +
+        '    const id = sipCall.id;\n' +
+        "    return new Promise(resolve => sendTo(sipCall.adapter, 'route', Object.assign({ call: id }, msg), { timeout: ms || 3600000 }, res => {\n" +
+        "        if (res && res.error && (res.reason === 'NOT_FOUND' || res.reason === 'NOT_CONNECTED')) {\n" +
+        '            if (sipLate.id !== id) { sipLate = { id, count: 0 }; }\n' +
+        '            // the caller hung up and a loop of the menu goes on: without an answer it stops here\n' +
+        '            if (++sipLate.count > 50) {\n' +
+        "                if (sipLate.count === 51) { log('sip-phone: the call is over, but a loop of the voice menu goes on. It is stopped now. Leave the loop when no key was pressed.', 'warn'); }\n" +
+        '                return;\n' +
+        '            }\n' +
+        '        }\n' +
+        '        resolve(res || {});\n' +
+        '    }));\n' +
         '}\n';
     if (js.definitions_) {
         js.definitions_['sipphone_route'] = code;

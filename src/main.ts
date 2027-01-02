@@ -57,7 +57,7 @@ import { cleanNumber } from './lib/policy';
 import { TtsCache } from './lib/tts-cache';
 import { askPin, keepPinForAgent, LOCK_PER_NUMBER, LOCK_TOTAL, PIN_TRIES, PinGuard, pinOf } from './lib/pin';
 import { contactsOf, rulesOf } from './lib/rules';
-import { alarmsOf, AlarmWatch, fillText, type Alarm } from './lib/alarms';
+import { alarmsOf, AlarmWatch, confirmation, fillText, type Alarm } from './lib/alarms';
 import { RegistrationWatch } from './lib/registration-watch';
 import { scriptChoices } from './lib/scripts';
 import { concat, encodeMp3WithFfmpeg, RATE, silence } from './lib/audio/pcm';
@@ -347,10 +347,12 @@ class SipPhone extends utils.Adapter {
                 .find(Boolean);
             const words = phrasesFor(language || this.systemLanguage);
             const end = /[.!?…]$/.test(text) ? '' : '.';
+            const { say, answers } = confirmation(a.confirmKey, words);
             const res = await phone.ask({
                 ...line,
                 to: a.to,
-                text: `${text}${end} ${words.alarmConfirm}`,
+                text: `${text}${end} ${say}`,
+                answers,
                 confirmText: words.alarmConfirmed,
             });
             await this.notifyMissed(text, res);

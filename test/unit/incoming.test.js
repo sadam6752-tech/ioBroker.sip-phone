@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { Phone, matchRule, matchSpoken } = require('../../build/lib/phone');
+const { Phone, ROUTE_LATE_MAX, ROUTE_LATE_MS, matchRule, matchSpoken } = require('../../build/lib/phone');
 const { tone } = require('../../build/lib/audio/pcm');
 const { startRegistrar } = require('../helpers/mock-registrar');
 
@@ -263,6 +263,33 @@ describe('Incoming calls against a mock FRITZ!Box', function () {
             await waitFor(() => phone.history.length === 1);
             assert.equal(phone.history[0].label, 'script');
             assert.equal((await phone.route({ action: 'answer' })).reason, 'NOT_FOUND');
+        });
+
+        it('a script that goes on after the end of the call gets its answers late, with one warning', async () => {
+            const warnings = [];
+            const late = [];
+            phone.log = { ...log, warn: t => warnings.push(t) };
+            phone.timers = { ...timers, setTimeout: (f, ms) => (ms === ROUTE_LATE_MS ? late.push(f) : setTimeout(f, ms)) };
+            reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 1);
+            const call = incoming[0].id;
+            await phone.route({ call, action: 'answer' });
+            await phone.route({ call, action: 'end' });
+            await waitFor(() => phone.current === null);
+            for (let i = 0; i < ROUTE_LATE_MAX; i++) {
+                assert.equal((await phone.route({ call, action: 'digit' })).reason, 'NOT_FOUND');
+            }
+            assert.deepEqual([warnings.length, late.length], [0, 0]);
+            const waiting = [1, 2].map(() => phone.route({ call, action: 'digit' }));
+            await waitFor(() => late.length === 2);
+            assert.equal(warnings.length, 1);
+            // the next call is not slowed down
+            reg.callPhone({ from: '<sip:**614@fritz.box>' });
+            await waitFor(() => incoming.length === 2);
+            assert.deepEqual(await phone.route({ call: incoming[1].id, action: 'answer' }), { ok: true });
+            await phone.route({ call: incoming[1].id, action: 'end' });
+            late.forEach(f => f());
+            assert.equal((await waiting[0]).reason, 'NOT_FOUND');
         });
 
         it('a key pressed during the message is kept for the next question', async () => {

@@ -7,14 +7,31 @@
 var wahl, offen, taste;
 
 var sipCall = null;
+var sipLate = { id: '', count: 0 };
 function sipRoute(msg, ms) {
     if (!sipCall) {
         return Promise.resolve({ error: 'no call' });
     }
+    const id = sipCall.id;
     return new Promise(resolve =>
-        sendTo(sipCall.adapter, 'route', Object.assign({ call: sipCall.id }, msg), { timeout: ms || 3600000 }, res =>
-            resolve(res || {}),
-        ),
+        sendTo(sipCall.adapter, 'route', Object.assign({ call: id }, msg), { timeout: ms || 3600000 }, res => {
+            if (res && res.error && (res.reason === 'NOT_FOUND' || res.reason === 'NOT_CONNECTED')) {
+                if (sipLate.id !== id) {
+                    sipLate = { id, count: 0 };
+                }
+                // the caller hung up and a loop of the menu goes on: without an answer it stops here
+                if (++sipLate.count > 50) {
+                    if (sipLate.count === 51) {
+                        log(
+                            'sip-phone: the call is over, but a loop of the voice menu goes on. It is stopped now. Leave the loop when no key was pressed.',
+                            'warn',
+                        );
+                    }
+                    return;
+                }
+            }
+            resolve(res || {});
+        }),
     );
 }
 

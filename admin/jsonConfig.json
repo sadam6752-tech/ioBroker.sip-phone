@@ -718,7 +718,7 @@
                     "xl": 12,
                     "items": [
                         { "type": "checkbox", "attr": "active", "title": "Active", "width": "6%", "default": true },
-                        { "type": "objectId", "attr": "state", "title": "State", "width": "20%", "filter": false, "sort": false, "default": "" },
+                        { "type": "objectId", "attr": "state", "title": "State", "width": "18%", "filter": false, "sort": false, "default": "" },
                         {
                             "type": "select",
                             "attr": "condition",
@@ -746,16 +746,37 @@
                             "default": ""
                         },
                         { "type": "number", "attr": "holdSec", "title": "For at least (s)", "width": "7%", "min": 0, "max": 86400, "default": 0 },
-                        { "type": "text", "attr": "text", "title": "Text (empty = name and value)", "width": "20%", "filter": false, "sort": false, "default": "" },
-                        { "type": "text", "attr": "to", "title": "Call (numbers or contacts, separated by commas)", "width": "13%", "filter": false, "sort": false, "default": "" },
+                        { "type": "text", "attr": "text", "title": "Text (empty = name and value)", "width": "18%", "filter": false, "sort": false, "default": "" },
+                        { "type": "text", "attr": "to", "title": "Call (numbers or contacts, separated by commas)", "width": "11%", "filter": false, "sort": false, "default": "" },
                         { "type": "checkbox", "attr": "confirm", "title": "Confirm with a key", "width": "5%", "default": true },
+                        {
+                            "type": "select",
+                            "attr": "confirmKey",
+                            "title": "Key",
+                            "width": "6%",
+                            "default": "any",
+                            "disabled": "data.confirm === false",
+                            "options": [
+                                { "value": "any", "label": "Any key" },
+                                { "value": "1", "label": "1" },
+                                { "value": "2", "label": "2" },
+                                { "value": "3", "label": "3" },
+                                { "value": "4", "label": "4" },
+                                { "value": "5", "label": "5" },
+                                { "value": "6", "label": "6" },
+                                { "value": "7", "label": "7" },
+                                { "value": "8", "label": "8" },
+                                { "value": "9", "label": "9" },
+                                { "value": "0", "label": "0" }
+                            ]
+                        },
                         { "type": "checkbox", "attr": "priority", "title": "Ends a running call", "width": "5%", "default": true },
                         { "type": "number", "attr": "pauseMin", "title": "Pause between alarms (min)", "width": "6%", "min": 0, "max": 1440, "default": 5 }
                     ]
                 },
                 "_alarmsInfo": {
                     "type": "staticText",
-                    "text": "Confirm with a key: the numbers are called one after the other until somebody presses a key. Without it everybody is called once.",
+                    "text": "Confirm with a key: the numbers are called one after the other until somebody presses a key. Without it everybody is called once. With a chosen key only this key confirms, and the message names it.",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,

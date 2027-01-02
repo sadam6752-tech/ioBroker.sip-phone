@@ -1,8 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { alarmsOf, AlarmWatch, fillText, matches } = require('../../build/lib/alarms');
+const { alarmsOf, AlarmWatch, confirmation, fillText, matches } = require('../../build/lib/alarms');
 const { RegistrationWatch } = require('../../build/lib/registration-watch');
+const { phrasesFor } = require('../../build/lib/speech');
 
 const timers = { setTimeout, clearTimeout, setInterval, clearInterval };
 const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
@@ -27,6 +28,7 @@ describe('Alarms: the table', () => {
             text: '',
             to: ['Alex', '**610'],
             confirm: true,
+            confirmKey: '',
             priority: true,
             pauseMin: 5,
         });
@@ -49,6 +51,19 @@ describe('Alarms: the table', () => {
         assert.ok(!t('gt', '', 5) && !t('lt', 'x', 5) && !t('gt', '1', 'abc'));
         for (const c of ['true', 'false', 'eq', 'ne', 'gt', 'lt']) {
             assert.ok(!t(c, '5', null), `${c} without a value`);
+        }
+    });
+
+    it('the key that confirms: one digit, or any key', () => {
+        const keyOf = confirmKey => alarmsOf([{ state: 's', to: '1', confirmKey }])[0].confirmKey;
+        assert.deepEqual(['1', '0', 7, 'any', '', '12', '*', null].map(keyOf), ['1', '0', '7', '', '', '', '', '']);
+        assert.deepEqual(confirmation('1', phrasesFor('en')), {
+            say: 'Press 1 to confirm.',
+            answers: { 1: 'confirmed' },
+        });
+        for (const language of ['de', 'en', 'ru']) {
+            assert.match(confirmation('0', phrasesFor(language)).say, / 0[ .]/);
+            assert.deepEqual(confirmation('', phrasesFor(language)), { say: phrasesFor(language).alarmConfirm });
         }
     });
 

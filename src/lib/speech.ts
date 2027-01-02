@@ -430,6 +430,8 @@ export interface Phrases {
     alarmText: string;
     /** After the text of an alarm */
     alarmConfirm: string;
+    /** The same with one key only, {key} = the digit */
+    alarmConfirmKey: string;
     alarmConfirmed: string;
     /** To the messenger: {text} is replaced, in the second one also {error} */
     notConfirmed: string;
@@ -507,6 +509,7 @@ const PHRASES: Record<string, Phrases> = {
         interrupted: 'Eine wichtige Meldung muss durchgegeben werden. Dieses Gespräch wird jetzt beendet.',
         alarmText: 'Achtung: {name}, Wert {value}.',
         alarmConfirm: 'Zum Bestätigen drücke eine beliebige Taste.',
+        alarmConfirmKey: 'Zum Bestätigen drücke die {key}.',
         alarmConfirmed: 'Danke, bestätigt.',
         notConfirmed: '⚠️ Am Telefon hat niemand bestätigt: {text}',
         notCalled: '⚠️ Der Anruf war nicht möglich ({error}): {text}',
@@ -569,6 +572,7 @@ const PHRASES: Record<string, Phrases> = {
         interrupted: 'An important message has to go out. This call is ended now.',
         alarmText: 'Attention: {name}, value {value}.',
         alarmConfirm: 'Press any key to confirm.',
+        alarmConfirmKey: 'Press {key} to confirm.',
         alarmConfirmed: 'Thank you, confirmed.',
         notConfirmed: '⚠️ Nobody confirmed on the phone: {text}',
         notCalled: '⚠️ The call was not possible ({error}): {text}',
@@ -631,6 +635,7 @@ const PHRASES: Record<string, Phrases> = {
         interrupted: 'Нужно передать важное сообщение. Этот разговор сейчас завершится.',
         alarmText: 'Внимание: {name}, значение {value}.',
         alarmConfirm: 'Для подтверждения нажмите любую клавишу.',
+        alarmConfirmKey: 'Для подтверждения нажмите клавишу {key}.',
         alarmConfirmed: 'Спасибо, подтверждено.',
         notConfirmed: '⚠️ По телефону никто не подтвердил: {text}',
         notCalled: '⚠️ Позвонить не удалось ({error}): {text}',

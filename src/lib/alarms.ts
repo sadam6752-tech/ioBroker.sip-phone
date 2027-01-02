@@ -3,6 +3,7 @@
  * condition becomes true, not while it stays true, and never for what was already so when the adapter started.
  */
 
+import type { Phrases } from './speech';
 import type { Logger, Timers } from './types';
 
 const CONDITIONS = ['true', 'false', 'eq', 'ne', 'gt', 'lt', 'change'] as const;
@@ -22,6 +23,8 @@ export interface Alarm {
     to: string[];
     /** Somebody must press a key, else the next number is called */
     confirm: boolean;
+    /** The digit that confirms, '' = any key */
+    confirmKey: string;
     /** Interrupts a running call */
     priority: boolean;
     /** At most one alarm in this time */
@@ -56,6 +59,7 @@ export function alarmsOf(rows: unknown): Alarm[] {
                 .map(t => t.trim())
                 .filter(Boolean),
             confirm: r.confirm !== false,
+            confirmKey: /^\d$/.test(text(r.confirmKey)) ? text(r.confirmKey) : '',
             priority: r.priority !== false,
             pauseMin: num(r.pauseMin, 1440, 5),
         }))
@@ -211,4 +215,19 @@ export class AlarmWatch {
  */
 export function fillText(text: string, o: { name: string; value: string }): string {
     return text.replace(/\{(name|value)\}/g, (_, key: 'name' | 'value') => o[key]).trim();
+}
+
+/**
+ * How an alarm is confirmed: what is said after its text, and the keys that count.
+ *
+ * @param key the digit, '' = any key
+ * @param words the phrases in the language of the call
+ */
+export function confirmation(
+    key: string,
+    words: Pick<Phrases, 'alarmConfirm' | 'alarmConfirmKey'>,
+): { say: string; answers?: Record<string, string> } {
+    return key
+        ? { say: words.alarmConfirmKey.replace('{key}', key), answers: { [key]: 'confirmed' } }
+        : { say: words.alarmConfirm };
 }

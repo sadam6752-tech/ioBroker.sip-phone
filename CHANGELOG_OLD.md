@@ -1,5 +1,9 @@
 # Older changes
 
+### 0.2.3 (2026-12-26)
+
+- (@sadam6752-tech) The help for AI agents describes the command `route` (voice menus) and the answering machine
+
 ### 0.2.2 (2026-12-26)
 
 - (@Brainbug01) Keys of a mobile phone that arrive only as tones in the voice are recognized, e.g. for a PIN; can be switched off on the tab Audio

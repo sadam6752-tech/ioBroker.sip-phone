@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "sip-phone",
-        "version": "0.3.1",
+        "version": "0.3.2",
         "news": {
+            "0.3.2": {
+                "en": "Alarms: the key that confirms can be chosen. Voice menus: a loop that goes on after the caller hung up no longer keeps the CPU busy; save Blockly scripts with a menu again",
+                "de": "Alarme: Die Taste zum Bestätigen ist wählbar. Sprachmenüs: Eine Schleife, die nach dem Auflegen weiterläuft, belastet die CPU nicht mehr; Blockly-Skripte mit Menü bitte neu speichern",
+                "ru": "Тревоги: можно выбрать клавишу подтверждения. Голосовые меню: цикл, который продолжается после завершения звонка, больше не нагружает процессор; скрипты Blockly с меню сохраните заново",
+                "pt": "Alarmes: a tecla de confirmação pode ser escolhida. Menus de voz: um ciclo que continua depois de o chamador desligar já não sobrecarrega o CPU; guarde de novo os scripts Blockly com menu",
+                "nl": "Alarmen: de toets om te bevestigen is te kiezen. Spraakmenu's: een lus die na het ophangen doorloopt belast de CPU niet meer; sla Blockly-scripts met een menu opnieuw op",
+                "fr": "Alarmes : la touche de confirmation peut être choisie. Menus vocaux : une boucle qui continue après que l'appelant a raccroché ne surcharge plus le processeur ; enregistrez à nouveau les scripts Blockly avec menu",
+                "it": "Allarmi: si può scegliere il tasto di conferma. Menu vocali: un ciclo che continua dopo che il chiamante ha riagganciato non sovraccarica più la CPU; salvare di nuovo gli script Blockly con menu",
+                "es": "Alarmas: se puede elegir la tecla de confirmación. Menús de voz: un bucle que sigue después de colgar ya no sobrecarga la CPU; guarde de nuevo los scripts de Blockly con menú",
+                "pl": "Alarmy: można wybrać klawisz potwierdzenia. Menu głosowe: pętla działająca po rozłączeniu się dzwoniącego nie obciąża już procesora; skrypty Blockly z menu zapisz ponownie",
+                "uk": "Тривоги: можна вибрати клавішу підтвердження. Голосові меню: цикл, що триває після завершення дзвінка, більше не навантажує процесор; скрипти Blockly з меню збережіть знову",
+                "zh-cn": "警报：可选择确认按键。语音菜单：来电者挂断后仍继续运行的循环不再占用 CPU；请重新保存带菜单的 Blockly 脚本"
+            },
             "0.3.1": {
                 "en": "Keys of a mobile phone that arrive as tones, e.g. for the PIN, are recognized with the codec G.722 too",
                 "de": "Tasten vom Handy, die als Töne ankommen, z. B. für die PIN, werden auch mit dem Codec G.722 erkannt",
@@ -80,19 +93,6 @@
                 "pl": "Klawisze telefonu komórkowego, które docierają tylko jako tony w rozmowie, są rozpoznawane, np. dla kodu PIN; można to wyłączyć na karcie Dźwięk",
                 "uk": "Клавіші мобільного телефону, що надходять лише тонами в розмові, розпізнаються, наприклад для PIN; можна вимкнути на вкладці «Звук»",
                 "zh-cn": "现在可以识别仅以语音中的按键音形式到达的手机按键，例如用于输入 PIN；可在“音频”选项卡中关闭"
-            },
-            "0.2.1": {
-                "en": "Voice menus: the PIN of a script rule is asked before the menu; switch it off in the rule for menus open to everybody",
-                "de": "Sprachmenüs: Die PIN einer Skript-Regel wird vor dem Menü abgefragt; für Menüs, die allen offenstehen, in der Regel abschalten",
-                "ru": "Голосовые меню: PIN правила со скриптом спрашивается до меню; для меню, открытых всем, снимите галочку в правиле",
-                "pt": "Menus de voz: o PIN de uma regra de script é pedido antes do menu; desative-o na regra para menus abertos a todos",
-                "nl": "Spraakmenu's: de pincode van een scriptregel wordt vóór het menu gevraagd; schakel die in de regel uit voor menu's die voor iedereen open zijn",
-                "fr": "Menus vocaux : le code PIN d'une règle de script est demandé avant le menu ; désactivez-le dans la règle pour les menus ouverts à tous",
-                "it": "Menu vocali: il PIN di una regola di script viene chiesto prima del menu; disattivarlo nella regola per i menu aperti a tutti",
-                "es": "Menús de voz: el PIN de una regla de script se pide antes del menú; desactívelo en la regla para menús abiertos a todos",
-                "pl": "Menu głosowe: PIN reguły skryptu jest wymagany przed menu; dla menu dostępnych dla wszystkich wyłącz go w regule",
-                "uk": "Голосові меню: PIN правила зі скриптом запитується перед меню; для меню, відкритих для всіх, вимкніть його в правилі",
-                "zh-cn": "语音菜单：脚本规则的 PIN 会在进入菜单前询问；对所有人开放的菜单请在规则中关闭"
             }
         },
         "titleLang": {
